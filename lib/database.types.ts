@@ -14,6 +14,102 @@ export type Database = {
   }
   public: {
     Tables: {
+      applications: {
+        Row: {
+          applied_on: string | null
+          created_at: string
+          deadline: string | null
+          id: string
+          item_id: string
+          notes: string | null
+          owner_id: string
+          status: Database["public"]["Enums"]["application_status"]
+          updated_at: string
+        }
+        Insert: {
+          applied_on?: string | null
+          created_at?: string
+          deadline?: string | null
+          id?: string
+          item_id: string
+          notes?: string | null
+          owner_id?: string
+          status?: Database["public"]["Enums"]["application_status"]
+          updated_at?: string
+        }
+        Update: {
+          applied_on?: string | null
+          created_at?: string
+          deadline?: string | null
+          id?: string
+          item_id?: string
+          notes?: string | null
+          owner_id?: string
+          status?: Database["public"]["Enums"]["application_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "applications_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "applications_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checklist_entries: {
+        Row: {
+          application_id: string
+          created_at: string
+          done: boolean
+          id: string
+          label: string
+          owner_id: string
+          position: number
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          done?: boolean
+          id?: string
+          label: string
+          owner_id?: string
+          position?: number
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          done?: boolean
+          id?: string
+          label?: string
+          owner_id?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checklist_entries_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "checklist_entries_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       item_tags: {
         Row: {
           created_at: string
@@ -240,6 +336,12 @@ export type Database = {
       }
     }
     Enums: {
+      application_status:
+        | "preparing"
+        | "applied"
+        | "interview"
+        | "offer"
+        | "rejected"
       item_source: "manual" | "extension" | "shared"
       item_type: "opportunity" | "article" | "book" | "paper" | "tool" | "other"
     }
@@ -369,6 +471,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      application_status: [
+        "preparing",
+        "applied",
+        "interview",
+        "offer",
+        "rejected",
+      ],
       item_source: ["manual", "extension", "shared"],
       item_type: ["opportunity", "article", "book", "paper", "tool", "other"],
     },
