@@ -1,6 +1,5 @@
-import { LinkVaultPopup } from "@/components/link-vault-popup"
+import { LinkVaultApp } from "@/components/link-vault-app"
 
 export default function Page() {
-  return <LinkVaultPopup />
+  return <LinkVaultApp />
 }
-
