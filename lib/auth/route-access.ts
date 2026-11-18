@@ -1,8 +1,10 @@
 // Which pages a visitor may open, depending on whether they are signed in.
-// Everything is private except the login page and invite links.
+// Everything is private except sign-in, password reset and invite links.
+
+const PUBLIC_PAGES = new Set(["/login", "/forgot-password", "/reset-password"])
 
 export function isPublicPath(pathname: string): boolean {
-  return pathname === "/login" || pathname.startsWith("/invite/")
+  return PUBLIC_PAGES.has(pathname) || pathname.startsWith("/invite/")
 }
 
 // API routes check the user themselves and answer 401 as JSON, so they are never redirected.
