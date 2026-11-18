@@ -1,0 +1,173 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { Bell, CalendarDays, ChevronDown, Command, FileText, Library, Link2, Moon, Plus, Search, Settings, Share2, Sparkles, Sun, UserRound, Users } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+import { initialAnswers, initialInvites, initialLinks, initialOpportunities, initialSharedRequests, type Invite, type LinkType, type Opportunity, type OpportunityStatus, type ProfileAnswer, type SavedLink, type SharedRequest } from "@/lib/mock-data"
+import { LibraryView } from "@/components/link-vault/library-view"
+import { ApplicationsView, OpportunityDetail, OpportunitiesView } from "@/components/link-vault/opportunities-view"
+import { AddLinkDialog, LinkDetailView, ShareLinkDialog } from "@/components/link-vault/link-actions"
+import { ProfileAnswersView, SettingsView, SharedInboxView } from "@/components/link-vault/secondary-views"
+
+type View = "library" | "review" | "favorites" | "opportunities" | "applications" | "shared" | "profile" | "settings"
+type NavItem = { id: View; label: string; icon: typeof Library }
+const libraryNavigation: NavItem[] = [
+  { id: "library", label: "All links", icon: Library },
+  { id: "review", label: "Review later", icon: Bell },
+  { id: "favorites", label: "Favorites", icon: Sparkles },
+]
+const applicationNavigation: NavItem[] = [
+  { id: "opportunities", label: "Opportunities", icon: CalendarDays },
+  { id: "applications", label: "My applications", icon: FileText },
+]
+
+function makeOpportunity(link: SavedLink): Opportunity {
+  return { id: `opp-${Date.now()}`, linkId: link.id, title: link.title, organization: link.site, status: "Saved", deadline: "2026-12-15", notes: "", requirements: [] }
+}
+
+function exportCsv(links: SavedLink[]) {
+  const quote = (value: string) => `"${value.replaceAll('"', '""')}"`
+  const rows = [["Title", "URL", "Type", "Tags", "Description", "Note", "Saved date", "Reminder"], ...links.map((item) => [item.title, item.url, item.type, item.tags.join("; "), item.description, item.note, item.savedAt, item.reminder ?? ""])].map((row) => row.map(quote).join(",")).join("\r\n")
+  const file = new Blob([rows], { type: "text/csv;charset=utf-8" })
+  const url = URL.createObjectURL(file)
+  const anchor = document.createElement("a")
+  anchor.href = url
+  anchor.download = "link-vault-library.csv"
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+function Sidebar({ activeView, onNavigate, pendingShares, reviewCount, activeApplicationCount }: { activeView: View; onNavigate: (view: View) => void; pendingShares: number; reviewCount: number; activeApplicationCount: number }) {
+  return <aside className="hidden w-[246px] shrink-0 flex-col border-r border-border/70 bg-card/60 px-4 py-5 md:flex">
+    <a href="/" className="mb-8 flex items-center gap-3 px-2" aria-label="Link Vault home"><span className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20"><Link2 className="size-[18px]" /></span><span><span className="block text-[15px] font-semibold tracking-[-0.03em]">link vault</span><span className="block text-[10px] text-muted-foreground">your corner of the internet</span></span></a>
+    <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/85">Library</div>
+    <nav aria-label="Library navigation" className="flex flex-col gap-1">
+      {libraryNavigation.map((item) => { const Icon = item.icon; return <button key={item.id} type="button" onClick={() => onNavigate(item.id)} aria-current={activeView === item.id ? "page" : undefined} className={`group flex h-10 items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition ${activeView === item.id ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}><Icon className={`size-[17px] ${activeView === item.id ? "text-indigo-600 dark:text-indigo-300" : "text-muted-foreground group-hover:text-foreground"}`} />{item.label}{item.id === "review" && <span className="ml-auto text-[11px] text-muted-foreground">{reviewCount}</span>}</button> })}
+    </nav>
+    <div className="mb-2 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/85">Applications</div>
+    <nav aria-label="Application navigation" className="flex flex-col gap-1">
+      {applicationNavigation.map((item) => { const Icon = item.icon; return <button key={item.id} type="button" onClick={() => onNavigate(item.id)} aria-current={activeView === item.id ? "page" : undefined} className={`group flex h-10 items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition ${activeView === item.id ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}><Icon className="size-[17px]" />{item.label}{item.id === "applications" && <span className="ml-auto text-[11px] text-muted-foreground">{activeApplicationCount}</span>}</button> })}
+    </nav>
+    <button type="button" onClick={() => onNavigate("shared")} aria-current={activeView === "shared" ? "page" : undefined} className={`mt-5 flex h-10 items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition ${activeView === "shared" ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}><Users className="size-[17px]" />Shared with me{pendingShares > 0 && <span className="ml-auto flex size-5 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-900 dark:text-indigo-100">{pendingShares}</span>}</button>
+    <Separator className="my-5" />
+    <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/85">Your space</div>
+    <nav aria-label="Personal navigation" className="flex flex-col gap-1">
+      <button type="button" onClick={() => onNavigate("profile")} aria-current={activeView === "profile" ? "page" : undefined} className={`group flex h-10 items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition ${activeView === "profile" ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}><UserRound className="size-[17px]" />Profile & answers</button>
+      <button type="button" onClick={() => onNavigate("settings")} aria-current={activeView === "settings" ? "page" : undefined} className={`group flex h-10 items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition ${activeView === "settings" ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}><Settings className="size-[17px]" />Settings</button>
+    </nav>
+    <div className="mt-auto rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-3.5 dark:border-indigo-950 dark:from-indigo-950/40 dark:to-card"><span className="mb-2 flex size-8 items-center justify-center rounded-lg bg-white text-indigo-600 shadow-sm dark:bg-indigo-950 dark:text-indigo-300"><Sparkles className="size-4" /></span><p className="text-xs font-semibold">A little less lost.</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Save the links you&apos;ll want to find again.</p><a href="/invite/jordan-w6p2" className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Invite a friend<Share2 className="size-3" /></a></div>
+    <button type="button" className="mt-4 flex items-center gap-3 rounded-lg p-2 text-left transition hover:bg-muted"><span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-200 to-violet-200 text-[11px] font-semibold text-indigo-800 dark:from-indigo-900 dark:to-violet-900 dark:text-indigo-100">JL</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">Jordan Lee</span><span className="block truncate text-[10px] text-muted-foreground">Personal workspace</span></span><ChevronDown className="size-4 text-muted-foreground" /></button>
+  </aside>
+}
+
+function MobileNavigation({ activeView, onNavigate }: { activeView: View; onNavigate: (view: View) => void }) {
+  const items: NavItem[] = [{ id: "library", label: "Library", icon: Library }, { id: "opportunities", label: "Opportunities", icon: CalendarDays }, { id: "applications", label: "Apps", icon: FileText }, { id: "shared", label: "Shared", icon: Users }, { id: "profile", label: "Profile", icon: UserRound }, { id: "settings", label: "Settings", icon: Settings }]
+  return <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border/80 bg-background/95 px-1 pb-[max(0.55rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl md:hidden">{items.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} onClick={() => onNavigate(item.id)} aria-current={activeView === item.id ? "page" : undefined} className={`flex flex-col items-center gap-1 rounded-lg py-1 text-[10px] font-medium transition ${activeView === item.id ? "text-indigo-600 dark:text-indigo-300" : "text-muted-foreground"}`}><Icon className="size-[18px]" />{item.label}</button> })}</nav>
+}
+
+function Header({ activeView, search, onSearch, onAdd, dark, onTheme, onNavigate, onShareInbox }: { activeView: View; search: string; onSearch: (value: string) => void; onAdd: () => void; dark: boolean; onTheme: () => void; onNavigate: (view: View) => void; onShareInbox: () => void }) {
+  const titles: Record<View, string> = { library: "All links", review: "Review later", favorites: "Favorites", opportunities: "Opportunities", applications: "My applications", shared: "Shared with me", profile: "Profile & answers", settings: "Settings" }
+  return <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between gap-3 border-b border-border/70 bg-background/90 px-4 backdrop-blur-xl sm:px-7 lg:px-9">
+    <div className="flex min-w-0 items-center gap-3"><span className="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-white md:hidden"><Link2 className="size-[18px]" /></span><div className="min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">Jordan&apos;s workspace</p><p className="truncate text-sm font-semibold">{titles[activeView]}</p></div></div>
+    <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3"><label className="relative hidden w-full max-w-[320px] md:block"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => { onSearch(event.target.value); if (event.target.value) onNavigate("library") }} placeholder="Search your links..." aria-label="Search your links" className="h-9 border-border/80 bg-card/70 pl-9 pr-14 text-xs focus-visible:border-indigo-400 focus-visible:ring-indigo-500/15" /><span className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-border bg-background px-1 py-0.5 text-[9px] text-muted-foreground lg:flex"><Command className="size-2.5" />K</span></label><Button type="button" variant="ghost" size="icon" onClick={onShareInbox} aria-label="Open shared links" className="relative text-muted-foreground"><Bell className="size-4" /><span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-indigo-500 ring-2 ring-background" /></Button><Button type="button" variant="ghost" size="icon" onClick={onTheme} aria-label={dark ? "Switch to light appearance" : "Switch to dark appearance"} className="text-muted-foreground">{dark ? <Sun className="size-4" /> : <Moon className="size-4" />}</Button><Button type="button" onClick={onAdd} className="h-9 gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-indigo-600/15 hover:bg-indigo-700 sm:px-3.5"><Plus data-icon="inline-start" /><span className="hidden sm:inline">Add a link</span><span className="sm:hidden">Add</span></Button></div>
+  </header>
+}
+
+export function LinkVaultApp() {
+  const [activeView, setActiveView] = useState<View>("library")
+  const [links, setLinks] = useState<SavedLink[]>(initialLinks)
+  const [opportunities, setOpportunities] = useState<Opportunity[]>(initialOpportunities)
+  const [requests, setRequests] = useState<SharedRequest[]>(initialSharedRequests)
+  const [answers, setAnswers] = useState<ProfileAnswer[]>(initialAnswers)
+  const [invites, setInvites] = useState<Invite[]>(initialInvites)
+  const [search, setSearch] = useState("")
+  const [dark, setDark] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const [shareItemId, setShareItemId] = useState<string>()
+  const [selectedLinkId, setSelectedLinkId] = useState<string>()
+  const [selectedOpportunityId, setSelectedOpportunityId] = useState<string>()
+  const [toastMessage, setToastMessage] = useState("")
+  const selectedLink = links.find((link) => link.id === selectedLinkId)
+  const selectedOpportunity = opportunities.find((opportunity) => opportunity.id === selectedOpportunityId)
+  const selectedShareItem = links.find((link) => link.id === shareItemId)
+  const pendingShareCount = requests.filter((request) => request.direction === "inbound" && request.status === "Pending").length
+  const reviewCount = links.filter((item) => Boolean(item.reminder)).length
+  const activeApplicationCount = opportunities.filter((item) => item.status !== "Saved" && item.status !== "Rejected" && item.status !== "Offer").length
+  const selectedOpportunityForLink = selectedLink ? opportunities.find((opportunity) => opportunity.linkId === selectedLink.id) : undefined
+
+  useEffect(() => { document.documentElement.classList.toggle("dark", dark) }, [dark])
+  useEffect(() => { if (!toastMessage) return; const timer = window.setTimeout(() => setToastMessage(""), 3000); return () => window.clearTimeout(timer) }, [toastMessage])
+
+  const updateLink = (id: string, patch: Partial<SavedLink>) => setLinks((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item))
+  const updateOpportunity = (id: string, patch: Partial<Opportunity>) => setOpportunities((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item))
+  const startApplication = (id: string, deadline: string) => {
+    updateOpportunity(id, { status: "Preparing", deadline, requirements: [{ id: `req-${Date.now()}-1`, text: "Review application requirements", done: false }, { id: `req-${Date.now()}-2`, text: "Prepare application materials", done: false }, { id: `req-${Date.now()}-3`, text: "Submit application", done: false }], updatedAt: new Date().toISOString().slice(0, 10) })
+    setActiveView("applications")
+    setToastMessage("Application started")
+  }
+  const archiveOpportunity = (id: string) => { updateOpportunity(id, { archived: true }); setToastMessage("Opportunity archived") }
+  const toggleFavorite = (id: string) => setLinks((current) => current.map((item) => item.id === id ? { ...item, favorite: !item.favorite } : item))
+  const addLink = (item: Omit<SavedLink, "id" | "savedAt">) => {
+    const link: SavedLink = { ...item, id: `link-${Date.now()}`, savedAt: new Date().toISOString() }
+    setLinks((current) => [link, ...current])
+    if (link.type === "Opportunity") setOpportunities((current) => [makeOpportunity(link), ...current])
+    setActiveView("library")
+  }
+  const acceptShare = (request: SharedRequest) => {
+    const link: SavedLink = { id: `link-${Date.now()}`, url: `https://${request.site}`, title: request.title, site: request.site, description: request.description, image: request.image, type: "Article", tags: ["shared"], note: `Shared by ${request.sender}. ${request.message}`, favorite: false, savedAt: new Date().toISOString() }
+    setLinks((current) => [link, ...current])
+    setRequests((current) => current.map((item) => item.id === request.id ? { ...item, status: "Accepted" } : item))
+    setToastMessage("Shared link added to your library")
+  }
+  const createInvite = () => {
+    const invite: Invite = { id: `invite-${Date.now()}`, url: `linkvault.app/invite/jordan-${Math.random().toString(36).slice(2, 6)}`, status: "Unused", created: new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) }
+    setInvites((current) => [invite, ...current])
+    return invite
+  }
+  const saveAnswer = (answer: Omit<ProfileAnswer, "id">, id?: string) => {
+    setAnswers((current) => id ? current.map((item) => item.id === id ? { ...item, ...answer } : item) : [{ ...answer, id: `answer-${Date.now()}` }, ...current])
+    setToastMessage(id ? "Profile answer updated" : "Profile answer saved")
+  }
+  const addOpportunityForLink = (link: SavedLink) => {
+    const opportunity = makeOpportunity(link)
+    setOpportunities((current) => [opportunity, ...current])
+    setSelectedOpportunityId(opportunity.id)
+    setSelectedLinkId(undefined)
+    setActiveView("opportunities")
+    setToastMessage("Added to your opportunity tracker")
+  }
+  const shareLink = (request: SharedRequest) => setRequests((current) => [request, ...current])
+  const notifyCopy = async (value: string) => {
+    try { await navigator.clipboard.writeText(value) } catch { /* Clipboard may be unavailable in an embedded preview. */ }
+    setToastMessage("Copied to clipboard")
+  }
+
+  const page = useMemo(() => {
+    if (selectedLink) return <LinkDetailView key={selectedLink.id} item={selectedLink} opportunity={selectedOpportunityForLink} onBack={() => setSelectedLinkId(undefined)} onUpdate={(patch) => updateLink(selectedLink.id, patch)} onToggleFavorite={() => toggleFavorite(selectedLink.id)} onShare={() => setShareItemId(selectedLink.id)} onAddOpportunity={() => addOpportunityForLink(selectedLink)} onOpenOpportunity={() => { setSelectedOpportunityId(selectedOpportunityForLink?.id); setSelectedLinkId(undefined); setActiveView("opportunities") }} onDelete={() => { setLinks((current) => current.filter((item) => item.id !== selectedLink.id)); setSelectedLinkId(undefined); setToastMessage("Saved link deleted") }} onToast={setToastMessage} />
+    if (activeView === "library" || activeView === "review" || activeView === "favorites") return <LibraryView key={activeView} items={links} search={search} initialMode={activeView} onOpen={(item) => setSelectedLinkId(item.id)} onToggleFavorite={toggleFavorite} onAddLink={() => setAddOpen(true)} />
+    if ((activeView === "opportunities" || activeView === "applications") && selectedOpportunity) return <OpportunityDetail opportunity={selectedOpportunity} link={links.find((item) => item.id === selectedOpportunity.linkId)} onBack={() => setSelectedOpportunityId(undefined)} onUpdate={(patch) => updateOpportunity(selectedOpportunity.id, patch)} onOpenLink={(item) => setSelectedLinkId(item.id)} />
+    if (activeView === "opportunities") return <OpportunitiesView opportunities={opportunities} links={links} onOpen={(item) => setSelectedOpportunityId(item.id)} onStart={startApplication} onArchive={archiveOpportunity} />
+    if (activeView === "applications") return <ApplicationsView applications={opportunities.filter((item) => item.status !== "Saved" && !item.archived)} links={links} onOpen={(item) => setSelectedOpportunityId(item.id)} />
+    if (activeView === "shared") return <SharedInboxView requests={requests} onAccept={acceptShare} onDecline={(id) => setRequests((current) => current.map((item) => item.id === id ? { ...item, status: "Declined" } : item))} onCopy={(url) => void notifyCopy(url)} />
+    if (activeView === "profile") return <ProfileAnswersView answers={answers} invites={invites} onSaveAnswer={saveAnswer} onCreateInvite={createInvite} onCopy={(value) => void notifyCopy(value)} />
+    return <SettingsView dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
+  }, [selectedLink, selectedOpportunityForLink, selectedOpportunity, activeView, search, links, opportunities, requests, answers, invites, dark])
+
+  return <div className="flex min-h-screen bg-background text-foreground">
+    <Sidebar activeView={activeView} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} pendingShares={pendingShareCount} reviewCount={reviewCount} activeApplicationCount={activeApplicationCount} />
+    <div className="flex min-h-screen min-w-0 flex-1 flex-col"><Header activeView={activeView} search={search} onSearch={(value) => { setSearch(value); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} onAdd={() => setAddOpen(true)} dark={dark} onTheme={() => setDark((value) => !value)} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} onShareInbox={() => { setActiveView("shared"); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} />
+      <main className="min-w-0 flex-1 pb-20 md:pb-0">{page}</main>
+    </div>
+    <MobileNavigation activeView={activeView} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} />
+    <AddLinkDialog open={addOpen} onOpenChange={setAddOpen} onSave={addLink} onToast={setToastMessage} />
+    <ShareLinkDialog open={Boolean(shareItemId)} onOpenChange={(open) => { if (!open) setShareItemId(undefined) }} item={selectedShareItem} onShare={shareLink} onToast={setToastMessage} />
+    <div className={`pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 transition-all duration-200 md:bottom-6 ${toastMessage ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`} aria-live="polite" aria-atomic="true"><div className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground px-4 py-3 text-xs font-medium text-background shadow-xl shadow-slate-950/15"><span className="flex size-5 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-400"><CheckIcon /></span>{toastMessage}</div></div>
+  </div>
+}
+
+function CheckIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="size-3"><path d="m4 10 4 4 8-8" /></svg>
+}
