@@ -110,6 +110,54 @@ export type Database = {
           },
         ]
       }
+      invites: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          status: Database["public"]["Enums"]["invite_status"]
+          token_hash: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          status?: Database["public"]["Enums"]["invite_status"]
+          token_hash: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          status?: Database["public"]["Enums"]["invite_status"]
+          token_hash?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invites_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       item_tags: {
         Row: {
           created_at: string
@@ -337,6 +385,54 @@ export type Database = {
           },
         ]
       }
+      shares: {
+        Row: {
+          created_at: string
+          id: string
+          message: string | null
+          recipient_id: string
+          responded_at: string | null
+          sender_id: string
+          snapshot: Json
+          status: Database["public"]["Enums"]["share_status"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          recipient_id: string
+          responded_at?: string | null
+          sender_id?: string
+          snapshot: Json
+          status?: Database["public"]["Enums"]["share_status"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string | null
+          recipient_id?: string
+          responded_at?: string | null
+          sender_id?: string
+          snapshot?: Json
+          status?: Database["public"]["Enums"]["share_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shares_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shares_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tags: {
         Row: {
           created_at: string
@@ -386,10 +482,16 @@ export type Database = {
           url: string
         }[]
       }
+      claim_invite: { Args: { p_token_hash: string }; Returns: string }
+      complete_invite: {
+        Args: { p_id: string; p_user: string }
+        Returns: undefined
+      }
       consume_rate_limit: {
         Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
       }
+      release_invite: { Args: { p_id: string }; Returns: undefined }
       release_reminder: {
         Args: { p_claimed_at: string; p_id: string }
         Returns: undefined
@@ -406,8 +508,10 @@ export type Database = {
         | "interview"
         | "offer"
         | "rejected"
+      invite_status: "unused" | "used" | "revoked"
       item_source: "manual" | "extension" | "shared"
       item_type: "opportunity" | "article" | "book" | "paper" | "tool" | "other"
+      share_status: "pending" | "accepted" | "declined"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -542,8 +646,10 @@ export const Constants = {
         "offer",
         "rejected",
       ],
+      invite_status: ["unused", "used", "revoked"],
       item_source: ["manual", "extension", "shared"],
       item_type: ["opportunity", "article", "book", "paper", "tool", "other"],
+      share_status: ["pending", "accepted", "declined"],
     },
   },
 } as const
