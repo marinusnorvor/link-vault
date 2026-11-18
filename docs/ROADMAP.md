@@ -43,7 +43,8 @@ Prerequisite (owner already did): Supabase project created, open signup disabled
   - Note: implemented as `proxy.ts` (Next 16 name). Public paths: `/login` and `/invite/*`; everything else, including `/extension-preview`, requires sign-in. Rules are in `lib/auth/route-access.ts` with unit tests.
 - [ ] Replace the hardcoded "Jordan Lee" in the sidebar, header, Profile and Settings with the signed-in user's profile (name, email)
 - [ ] Settings: timezone field saved to `profiles.timezone`
-- [ ] "Forgot password" either works (Supabase reset flow) or is removed from the UI for now. Ask the owner which
+- [x] "Forgot password" either works (Supabase reset flow) or is removed from the UI for now. Ask the owner which
+  - Note: owner chose to keep it hidden for now; it is built in Milestone 6 once Resend handles email.
 - [ ] Add `supabase/tests/` with the RLS isolation test setup (two test users) and a first test for `profiles`
 - [ ] Update `docs/ARCHITECTURE.md` if anything changed
 
@@ -121,6 +122,7 @@ Goal: optional review reminders by email.
 - [ ] Enable the reminder field in the extension
 - [ ] Resend setup (sandbox sender is fine at first); email template; `/api/cron/reminders` protected by `CRON_SECRET`; claim-then-send logic so retries never double-send
 - [ ] Settings: toggle for email reminders
+- [ ] "Forgot password" on the login page: Supabase reset flow, emails sent through Resend (moved here from Milestone 1)
 - [ ] Tests for timezone conversion and for the claim logic
 
 Done when: a reminder set for 5 minutes ahead arrives by email once.
