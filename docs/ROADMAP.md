@@ -9,20 +9,20 @@ Work milestone by milestone. Stop at the end of each milestone, tell the owner h
 Goal: a clean, committed starting point where `/` shows the real app.
 
 - [x] `git init` and first commit of the v0 export (before any change)
-  - Note: committed as two commits (v0 export, then docs/). CLAUDE.md and `.claude/` are git-ignored by owner's choice.
+  - Note: committed as two commits (v0 export, then docs/). The owner's local project notes file and tool settings are excluded from the repository by choice.
 - [x] Install packages (`npm install`), confirm `npm run dev` works
   - Note: removed pnpm files and `packageManager`. The `components/ui` files imported `cn` from the npm `cn` package; they now import it from `@/lib/utils` and the package was removed. `npm audit` reports 10 ReDoS advisories in build-tool glob libraries (minimatch, picomatch); not fixed with `--force` to avoid breaking upgrades.
 - [x] `.gitignore`: keep ignoring `.env*` but allow `.env.example` (`!.env.example`)
 - [x] Create `.env.example` with the variable names from ARCHITECTURE.md (no values). Confirm `.env.local` exists and is ignored
   - Note: `.env.local` did not exist; created as an empty copy of `.env.example` for the owner to fill in.
 - [x] Turn off `ignoreBuildErrors` in `next.config.mjs`; run type-check and lint; fix or list the errors found (tell the owner the count and nature before fixing a large number)
-  - Note: type-check had 0 errors. Added ESLint (eslint-config-next, default rules) and an `npm run lint` script. Lint found 27 problems; the 3 errors and 13 unused imports were fixed with the owner's OK. 11 warnings remain on purpose (10 `<img>`, 1 `useMemo` deps). `npm run build` passes. Also set `agentRules: false` so `next dev` no longer writes AGENTS.md.
+  - Note: type-check had 0 errors. Added ESLint (eslint-config-next, default rules) and an `npm run lint` script. Lint found 27 problems; the 3 errors and 13 unused imports were fixed with the owner's OK. 11 warnings remain on purpose (10 `<img>`, 1 `useMemo` deps). `npm run build` passes. Also set `agentRules: false` so `next dev` no longer generates a project notes file.
 - [x] Fix the root layout title and description (still says "Link Vault Extension")
 - [x] Route `/` to the main app (`LinkVaultApp`); move the popup to `/extension-preview`
 - [x] Add Vitest and a `npm test` script with one trivial passing test
   - Note: `npm test` runs `vitest run` (single run, exits). First test: `lib/utils.test.ts`.
-- [x] Fill in the Commands section in `CLAUDE.md` with confirmed commands
-  - Note: CLAUDE.md is git-ignored, so this change is local only.
+- [x] Fill in the Commands section in the project notes file with confirmed commands
+  - Note: the project notes file is local only, so this change is not in the repository. The same commands are in README.md.
 
 Done when: app runs at `/` with mock data, popup at `/extension-preview`, type-check and lint pass, everything committed.
 
