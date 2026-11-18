@@ -278,6 +278,41 @@ export type Database = {
           },
         ]
       }
+      profile_entries: {
+        Row: {
+          body: string
+          category: string | null
+          created_at: string
+          id: string
+          label: string
+          owner_id: string
+        }
+        Insert: {
+          body: string
+          category?: string | null
+          created_at?: string
+          id?: string
+          label: string
+          owner_id?: string
+        }
+        Update: {
+          body?: string
+          category?: string | null
+          created_at?: string
+          id?: string
+          label?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_entries_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
