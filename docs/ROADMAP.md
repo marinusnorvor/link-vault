@@ -41,7 +41,8 @@ Prerequisite (owner already did): Supabase project created, open signup disabled
   - Note: sign-in and sign-out are server actions in `app/login/actions.ts`, input validated with zod. "Sign out" is in Settings, Account card. The fake "Forgot password?" button is hidden until the owner decides (task below). The invite screen stays the v0 mock until Milestone 7.
 - [x] Middleware route guard: signed-out users go to `/login`; signed-in users on `/login` go to `/`
   - Note: implemented as `proxy.ts` (Next 16 name). Public paths: `/login` and `/invite/*`; everything else, including `/extension-preview`, requires sign-in. Rules are in `lib/auth/route-access.ts` with unit tests.
-- [ ] Replace the hardcoded "Jordan Lee" in the sidebar, header, Profile and Settings with the signed-in user's profile (name, email)
+- [x] Replace the hardcoded "Jordan Lee" in the sidebar, header, Profile and Settings with the signed-in user's profile (name, email)
+  - Note: `app/page.tsx` loads the profile on the server (`lib/profile.ts`). With no display name set, the email is shown and the header says "Your workspace". The "Edit profile" button on the Profile page is still a v0 placeholder.
 - [ ] Settings: timezone field saved to `profiles.timezone`
 - [x] "Forgot password" either works (Supabase reset flow) or is removed from the UI for now. Ask the owner which
   - Note: owner chose to keep it hidden for now; it is built in Milestone 6 once Resend handles email.
