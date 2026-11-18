@@ -19,7 +19,8 @@ Goal: a clean, committed starting point where `/` shows the real app.
   - Note: type-check had 0 errors. Added ESLint (eslint-config-next, default rules) and an `npm run lint` script. Lint found 27 problems; the 3 errors and 13 unused imports were fixed with the owner's OK. 11 warnings remain on purpose (10 `<img>`, 1 `useMemo` deps). `npm run build` passes. Also set `agentRules: false` so `next dev` no longer writes AGENTS.md.
 - [x] Fix the root layout title and description (still says "Link Vault Extension")
 - [x] Route `/` to the main app (`LinkVaultApp`); move the popup to `/extension-preview`
-- [ ] Add Vitest and a `npm test` script with one trivial passing test
+- [x] Add Vitest and a `npm test` script with one trivial passing test
+  - Note: `npm test` runs `vitest run` (single run, exits). First test: `lib/utils.test.ts`.
 - [ ] Fill in the Commands section in `CLAUDE.md` with confirmed commands
 
 Done when: app runs at `/` with mock data, popup at `/extension-preview`, type-check and lint pass, everything committed.
