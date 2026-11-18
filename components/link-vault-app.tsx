@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Bell, CalendarDays, ChevronDown, Command, FileText, Library, Link2, Moon, Plus, Search, Settings, Share2, Sparkles, Sun, UserRound, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -79,6 +79,8 @@ function Header({ profile, activeView, search, onSearch, onAdd, dark, onTheme, o
 
 export function LinkVaultApp({ profile }: { profile: CurrentProfile }) {
   const [activeView, setActiveView] = useState<View>("library")
+  const [focusDisplayName, setFocusDisplayName] = useState(false)
+  const clearDisplayNameFocus = useCallback(() => setFocusDisplayName(false), [])
   const [links, setLinks] = useState<SavedLink[]>(initialLinks)
   const [opportunities, setOpportunities] = useState<Opportunity[]>(initialOpportunities)
   const [requests, setRequests] = useState<SharedRequest[]>(initialSharedRequests)
@@ -153,8 +155,8 @@ export function LinkVaultApp({ profile }: { profile: CurrentProfile }) {
     if (activeView === "opportunities") return <OpportunitiesView opportunities={opportunities} links={links} onOpen={(item) => setSelectedOpportunityId(item.id)} onStart={startApplication} onArchive={archiveOpportunity} />
     if (activeView === "applications") return <ApplicationsView applications={opportunities.filter((item) => item.status !== "Saved" && !item.archived)} links={links} onOpen={(item) => setSelectedOpportunityId(item.id)} />
     if (activeView === "shared") return <SharedInboxView requests={requests} onAccept={acceptShare} onDecline={(id) => setRequests((current) => current.map((item) => item.id === id ? { ...item, status: "Declined" } : item))} onCopy={(url) => void notifyCopy(url)} />
-    if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} invites={invites} onSaveAnswer={saveAnswer} onCreateInvite={createInvite} onCopy={(value) => void notifyCopy(value)} />
-    return <SettingsView profile={profile} dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
+    if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} invites={invites} onSaveAnswer={saveAnswer} onCreateInvite={createInvite} onCopy={(value) => void notifyCopy(value)} onEditProfile={() => { setFocusDisplayName(true); setActiveView("settings") }} />
+    return <SettingsView profile={profile} focusDisplayName={focusDisplayName} onDisplayNameFocused={clearDisplayNameFocus} dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
   }, [selectedLink, selectedOpportunityForLink, selectedOpportunity, activeView, search, links, opportunities, requests, answers, invites, dark])
 
   return <div className="flex min-h-screen bg-background text-foreground">

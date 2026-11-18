@@ -43,7 +43,7 @@ Prerequisite (owner already did): Supabase project created, open signup disabled
 - [x] Middleware route guard: signed-out users go to `/login`; signed-in users on `/login` go to `/`
   - Note: implemented as `proxy.ts` (Next 16 name). Public paths: `/login` and `/invite/*`; everything else, including `/extension-preview`, requires sign-in. Rules are in `lib/auth/route-access.ts` with unit tests.
 - [x] Replace the hardcoded "Jordan Lee" in the sidebar, header, Profile and Settings with the signed-in user's profile (name, email)
-  - Note: `app/page.tsx` loads the profile on the server (`lib/profile.ts`). With no display name set, the email is shown and the header says "Your workspace". The "Edit profile" button on the Profile page is still a v0 placeholder.
+  - Note: `app/page.tsx` loads the profile on the server (`lib/profile.ts`). With no display name set, the email is shown and the header says "Your workspace". Owner added: a "Display name" field in Settings, Account (trimmed, max 100 characters, empty clears it); the Profile page's "Edit profile" button opens it. Username editing waits until Milestone 7.
 - [x] Settings: timezone field saved to `profiles.timezone`
   - Note: a "Timezone" row in the Preferences card saves on change through a server action (`app/settings/actions.ts`); the server accepts only names the runtime knows (`lib/timezone.ts`) and stores the canonical spelling.
 - [x] "Forgot password" either works (Supabase reset flow) or is removed from the UI for now. Ask the owner which
