@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 4**
+**Current milestone: 5**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -106,13 +106,19 @@ Suggested point to start using the app daily.
 
 Goal: track what the owner is applying for.
 
-- [ ] Migration 3: `applications`, `checklist_entries` with RLS. Show the SQL first
-- [ ] Opportunities page: items of type opportunity with no application and `not_applying = false`; actions Start application (dialog: optional deadline, creates the application and an optional starter checklist) and Not applying
-- [ ] My applications: table view with status, deadline highlighting (overdue red, within 7 days amber), checklist progress, last updated; filters by status; sort by deadline
-- [ ] Optional board view by status (ask the owner at the start of this milestone whether to keep it)
-- [ ] Application detail: status, deadline, applied date, notes, checklist (add, tick, remove, reorder optional, progress bar), link to the item
-- [ ] Sidebar counts for Opportunities and active applications
-- [ ] RLS tests for both tables
+- [x] Migration 3: `applications`, `checklist_entries` with RLS. Show the SQL first
+  - Note: `20261118150000_applications.sql` (the third migration in the plan, fourth file because of `rate_limits`). Beyond the doc: an application can only reference the user's own item and a checklist entry only the user's own application; checklist changes update the application's `updated_at`. 12 RLS tests.
+- [x] Opportunities page: items of type opportunity with no application and `not_applying = false`; actions Start application (dialog: optional deadline, creates the application and an optional starter checklist) and Not applying
+  - Note: "Not applying" can be undone from the link's page ("Move back to Opportunities"). Starting an application clears `not_applying`.
+- [x] My applications: table view with status, deadline highlighting (overdue red, within 7 days amber), checklist progress, last updated; filters by status; sort by deadline
+  - Note: Deadlines are entered as a date and stored as 23:59 that day in the user's profile timezone; days are counted in that timezone (`lib/zoned-time.ts`).
+- [x] Optional board view by status (ask the owner at the start of this milestone whether to keep it)
+  - Note: Kept (decision 28). Read-only columns by status.
+- [x] Application detail: status, deadline, applied date, notes, checklist (add, tick, remove, reorder optional, progress bar), link to the item
+  - Note: Reordering was optional and is not built.
+- [x] Sidebar counts for Opportunities and active applications
+  - Note: Active = preparing, applied or interview.
+- [x] RLS tests for both tables
 
 Done when: the full flow works: save opportunity, then start application, track it to a final status.
 

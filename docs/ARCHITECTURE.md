@@ -100,15 +100,15 @@ A saved link or note.
 - `item_id` uuid unique references items on delete cascade
 - `owner_id` uuid
 - `status` enum: `preparing | applied | interview | offer | rejected`
-- `deadline` timestamptz nullable, `applied_on` date nullable, `notes` text nullable
-- `updated_at` timestamptz
-- RLS: owner only.
+- `deadline` timestamptz nullable (picked as a date, stored as 23:59 that day in the user's timezone), `applied_on` date nullable, `notes` text nullable
+- `updated_at` timestamptz (also updated when its checklist changes)
+- RLS: owner only, and `item_id` must be one of the user's own items. `item_id` and `owner_id` cannot be changed after insert.
 
 ### checklist_entries (Milestone 4)
 - `application_id` uuid references applications on delete cascade
 - `owner_id` uuid
 - `label` text not null, `done` boolean default false, `position` integer
-- RLS: owner only.
+- RLS: owner only, and `application_id` must be one of the user's own applications.
 
 ### profile_entries (Milestone 8)
 - `owner_id`, `label` text, `body` text, `category` text nullable
@@ -198,6 +198,7 @@ lib/
   database.types.ts          generated from the database (npm run db:types)
   items/                     item validation (zod) and server-side queries
   url/                       URL normalization for duplicate detection
+  zoned-time.ts              user timezone <-> UTC (deadlines, reminders)
   csv.ts                     CSV cells with formula-injection protection
   supabase/                  browser client, server client, proxy (middleware) session helper, admin client (server only)
   metadata/                  SSRF guard (address.ts), fetcher (safe-fetch.ts), parsers (parse.ts), Crossref
