@@ -1,15 +1,19 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { Bell, CalendarDays, ChevronDown, Command, FileText, Library, Link2, Moon, Plus, Search, Settings, Share2, Sparkles, Sun, UserRound, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { initialAnswers, initialInvites, initialLinks, initialOpportunities, initialSharedRequests, type Invite, type Opportunity, type ProfileAnswer, type SavedLink, type SharedRequest } from "@/lib/mock-data"
-import { LibraryView } from "@/components/link-vault/library-view"
+import { initialAnswers, initialInvites, initialOpportunities, initialSharedRequests, type Invite, type Opportunity, type ProfileAnswer, type SharedRequest } from "@/lib/mock-data"
+import { deleteItem, setFavorite, updateItem } from "@/app/items/actions"
+import { csvRows } from "@/lib/csv"
+import type { ItemInput } from "@/lib/items/schema"
+import { ITEM_TYPE_LABELS, type Item } from "@/lib/types"
+import { LibraryView, siteLabel } from "@/components/link-vault/library-view"
 import { ApplicationsView, OpportunityDetail, OpportunitiesView } from "@/components/link-vault/opportunities-view"
-import { AddLinkDialog, LinkDetailView, ShareLinkDialog } from "@/components/link-vault/link-actions"
+import { ItemFormDialog, LinkDetailView, ShareLinkDialog } from "@/components/link-vault/link-actions"
 import { ProfileAnswersView, SettingsView, SharedInboxView } from "@/components/link-vault/secondary-views"
 import { initials, shownName, workspaceLabel, type CurrentProfile } from "@/lib/profile-display"
 
@@ -25,13 +29,14 @@ const applicationNavigation: NavItem[] = [
   { id: "applications", label: "My applications", icon: FileText },
 ]
 
-function makeOpportunity(link: SavedLink): Opportunity {
-  return { id: `opp-${Date.now()}`, linkId: link.id, title: link.title, organization: link.site, status: "Saved", deadline: "2026-12-15", notes: "", requirements: [] }
+// Mock application tracking until Milestone 4.
+function makeOpportunity(link: Item): Opportunity {
+  return { id: `opp-${Date.now()}`, linkId: link.id, title: link.title, organization: link.organization ?? siteLabel(link), status: "Saved", deadline: "2026-12-15", notes: "", requirements: [] }
 }
 
-function exportCsv(links: SavedLink[]) {
-  const quote = (value: string) => `"${value.replaceAll('"', '""')}"`
-  const rows = [["Title", "URL", "Type", "Tags", "Description", "Note", "Saved date", "Reminder"], ...links.map((item) => [item.title, item.url, item.type, item.tags.join("; "), item.description, item.note, item.savedAt, item.reminder ?? ""])].map((row) => row.map(quote).join(",")).join("\r\n")
+// Client-side export of the loaded library, with formula-injection protection (lib/csv.ts).
+function exportCsv(items: Item[]) {
+  const rows = csvRows([["Title", "URL", "Type", "Organization", "Tags", "Description", "Note", "Favorite", "Saved date"], ...items.map((item) => [item.title, item.url, ITEM_TYPE_LABELS[item.type], item.organization, item.tags.join("; "), item.description, item.note, item.favorite ? "yes" : "no", item.createdAt])])
   const file = new Blob([rows], { type: "text/csv;charset=utf-8" })
   const url = URL.createObjectURL(file)
   const anchor = document.createElement("a")
@@ -77,18 +82,19 @@ function Header({ profile, activeView, search, onSearch, onAdd, dark, onTheme, o
   </header>
 }
 
-export function LinkVaultApp({ profile }: { profile: CurrentProfile }) {
+export function LinkVaultApp({ profile, initialItems }: { profile: CurrentProfile; initialItems: Item[] }) {
   const [activeView, setActiveView] = useState<View>("library")
   const [focusDisplayName, setFocusDisplayName] = useState(false)
   const clearDisplayNameFocus = useCallback(() => setFocusDisplayName(false), [])
-  const [links, setLinks] = useState<SavedLink[]>(initialLinks)
+  const [links, setLinks] = useState<Item[]>(initialItems)
   const [opportunities, setOpportunities] = useState<Opportunity[]>(initialOpportunities)
   const [requests, setRequests] = useState<SharedRequest[]>(initialSharedRequests)
   const [answers, setAnswers] = useState<ProfileAnswer[]>(initialAnswers)
   const [invites, setInvites] = useState<Invite[]>(initialInvites)
   const [search, setSearch] = useState("")
   const [dark, setDark] = useState(false)
-  const [addOpen, setAddOpen] = useState(false)
+  // The add/edit dialog: `key` remounts it so each opening starts from fresh values.
+  const [form, setForm] = useState<{ open: boolean; item?: Item; key: number }>({ open: false, key: 0 })
   const [shareItemId, setShareItemId] = useState<string>()
   const [selectedLinkId, setSelectedLinkId] = useState<string>()
   const [selectedOpportunityId, setSelectedOpportunityId] = useState<string>()
@@ -97,14 +103,42 @@ export function LinkVaultApp({ profile }: { profile: CurrentProfile }) {
   const selectedOpportunity = opportunities.find((opportunity) => opportunity.id === selectedOpportunityId)
   const selectedShareItem = links.find((link) => link.id === shareItemId)
   const pendingShareCount = requests.filter((request) => request.direction === "inbound" && request.status === "Pending").length
-  const reviewCount = links.filter((item) => Boolean(item.reminder)).length
+  const reviewCount = 0 // Reminders arrive in Milestone 6.
   const activeApplicationCount = opportunities.filter((item) => item.status !== "Saved" && item.status !== "Rejected" && item.status !== "Offer").length
   const selectedOpportunityForLink = selectedLink ? opportunities.find((opportunity) => opportunity.linkId === selectedLink.id) : undefined
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark) }, [dark])
   useEffect(() => { if (!toastMessage) return; const timer = window.setTimeout(() => setToastMessage(""), 3000); return () => window.clearTimeout(timer) }, [toastMessage])
 
-  const updateLink = (id: string, patch: Partial<SavedLink>) => setLinks((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item))
+  const replaceItem = (item: Item) => setLinks((current) => current.map((entry) => entry.id === item.id ? item : entry))
+  const openAdd = () => setForm((current) => ({ open: true, key: current.key + 1 }))
+  const openEdit = (item: Item) => setForm((current) => ({ open: true, item, key: current.key + 1 }))
+  const itemSaved = (item: Item, created: boolean) => {
+    if (created) {
+      setLinks((current) => [item, ...current])
+      setSelectedLinkId(undefined)
+      setActiveView("library")
+      setToastMessage("Link added to your library")
+    } else {
+      replaceItem(item)
+      setToastMessage("Changes saved")
+    }
+  }
+  const openExisting = (id: string) => { setSelectedOpportunityId(undefined); setSelectedLinkId(id) }
+  const saveItem = async (id: string, input: ItemInput) => {
+    const result = await updateItem(id, input)
+    if (result.ok) replaceItem(result.item)
+    else setToastMessage(result.error)
+    return result.ok
+  }
+  const removeItem = async (id: string) => {
+    const result = await deleteItem(id)
+    if (!result.ok) { setToastMessage(result.error); return false }
+    setLinks((current) => current.filter((item) => item.id !== id))
+    setSelectedLinkId(undefined)
+    setToastMessage("Saved link deleted")
+    return true
+  }
   const updateOpportunity = (id: string, patch: Partial<Opportunity>) => setOpportunities((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item))
   const startApplication = (id: string, deadline: string) => {
     updateOpportunity(id, { status: "Preparing", deadline, requirements: [{ id: `req-${Date.now()}-1`, text: "Review application requirements", done: false }, { id: `req-${Date.now()}-2`, text: "Prepare application materials", done: false }, { id: `req-${Date.now()}-3`, text: "Submit application", done: false }], updatedAt: new Date().toISOString().slice(0, 10) })
@@ -112,18 +146,17 @@ export function LinkVaultApp({ profile }: { profile: CurrentProfile }) {
     setToastMessage("Application started")
   }
   const archiveOpportunity = (id: string) => { updateOpportunity(id, { archived: true }); setToastMessage("Opportunity archived") }
-  const toggleFavorite = (id: string) => setLinks((current) => current.map((item) => item.id === id ? { ...item, favorite: !item.favorite } : item))
-  const addLink = (item: Omit<SavedLink, "id" | "savedAt">) => {
-    const link: SavedLink = { ...item, id: `link-${Date.now()}`, savedAt: new Date().toISOString() }
-    setLinks((current) => [link, ...current])
-    if (link.type === "Opportunity") setOpportunities((current) => [makeOpportunity(link), ...current])
-    setActiveView("library")
+  const toggleFavorite = async (id: string) => {
+    const item = links.find((entry) => entry.id === id)
+    if (!item) return
+    replaceItem({ ...item, favorite: !item.favorite })
+    const result = await setFavorite(id, !item.favorite)
+    if (result.ok) replaceItem(result.item)
+    else { replaceItem(item); setToastMessage(result.error) }
   }
+  // Mock sharing until Milestone 7: accepting only updates the inbox.
   const acceptShare = (request: SharedRequest) => {
-    const link: SavedLink = { id: `link-${Date.now()}`, url: `https://${request.site}`, title: request.title, site: request.site, description: request.description, image: request.image, type: "Article", tags: ["shared"], note: `Shared by ${request.sender}. ${request.message}`, favorite: false, savedAt: new Date().toISOString() }
-    setLinks((current) => [link, ...current])
     setRequests((current) => current.map((item) => item.id === request.id ? { ...item, status: "Accepted" } : item))
-    setToastMessage("Shared link added to your library")
   }
   const createInvite = () => {
     const invite: Invite = { id: `invite-${Date.now()}`, url: `linkvault.app/invite/jordan-${Math.random().toString(36).slice(2, 6)}`, status: "Unused", created: new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) }
@@ -134,7 +167,7 @@ export function LinkVaultApp({ profile }: { profile: CurrentProfile }) {
     setAnswers((current) => id ? current.map((item) => item.id === id ? { ...item, ...answer } : item) : [{ ...answer, id: `answer-${Date.now()}` }, ...current])
     setToastMessage(id ? "Profile answer updated" : "Profile answer saved")
   }
-  const addOpportunityForLink = (link: SavedLink) => {
+  const addOpportunityForLink = (link: Item) => {
     const opportunity = makeOpportunity(link)
     setOpportunities((current) => [opportunity, ...current])
     setSelectedOpportunityId(opportunity.id)
@@ -148,24 +181,24 @@ export function LinkVaultApp({ profile }: { profile: CurrentProfile }) {
     setToastMessage("Copied to clipboard")
   }
 
-  const page = useMemo(() => {
-    if (selectedLink) return <LinkDetailView key={selectedLink.id} item={selectedLink} opportunity={selectedOpportunityForLink} onBack={() => setSelectedLinkId(undefined)} onUpdate={(patch) => updateLink(selectedLink.id, patch)} onToggleFavorite={() => toggleFavorite(selectedLink.id)} onShare={() => setShareItemId(selectedLink.id)} onAddOpportunity={() => addOpportunityForLink(selectedLink)} onOpenOpportunity={() => { setSelectedOpportunityId(selectedOpportunityForLink?.id); setSelectedLinkId(undefined); setActiveView("opportunities") }} onDelete={() => { setLinks((current) => current.filter((item) => item.id !== selectedLink.id)); setSelectedLinkId(undefined); setToastMessage("Saved link deleted") }} onToast={setToastMessage} />
-    if (activeView === "library" || activeView === "review" || activeView === "favorites") return <LibraryView key={activeView} items={links} search={search} initialMode={activeView} onOpen={(item) => setSelectedLinkId(item.id)} onToggleFavorite={toggleFavorite} onAddLink={() => setAddOpen(true)} />
+  const renderPage = () => {
+    if (selectedLink) return <LinkDetailView key={`${selectedLink.id}:${selectedLink.updatedAt}`} item={selectedLink} opportunity={selectedOpportunityForLink} onBack={() => setSelectedLinkId(undefined)} onSave={(input) => saveItem(selectedLink.id, input)} onToggleFavorite={() => void toggleFavorite(selectedLink.id)} onEdit={() => openEdit(selectedLink)} onShare={() => setShareItemId(selectedLink.id)} onAddOpportunity={() => addOpportunityForLink(selectedLink)} onOpenOpportunity={() => { setSelectedOpportunityId(selectedOpportunityForLink?.id); setSelectedLinkId(undefined); setActiveView("opportunities") }} onDelete={() => removeItem(selectedLink.id)} onToast={setToastMessage} />
+    if (activeView === "library" || activeView === "review" || activeView === "favorites") return <LibraryView key={activeView} items={links} search={search} initialMode={activeView} onOpen={(item) => setSelectedLinkId(item.id)} onToggleFavorite={(id) => void toggleFavorite(id)} onAddLink={openAdd} />
     if ((activeView === "opportunities" || activeView === "applications") && selectedOpportunity) return <OpportunityDetail opportunity={selectedOpportunity} link={links.find((item) => item.id === selectedOpportunity.linkId)} onBack={() => setSelectedOpportunityId(undefined)} onUpdate={(patch) => updateOpportunity(selectedOpportunity.id, patch)} onOpenLink={(item) => setSelectedLinkId(item.id)} />
     if (activeView === "opportunities") return <OpportunitiesView opportunities={opportunities} links={links} onOpen={(item) => setSelectedOpportunityId(item.id)} onStart={startApplication} onArchive={archiveOpportunity} />
     if (activeView === "applications") return <ApplicationsView applications={opportunities.filter((item) => item.status !== "Saved" && !item.archived)} links={links} onOpen={(item) => setSelectedOpportunityId(item.id)} />
     if (activeView === "shared") return <SharedInboxView requests={requests} onAccept={acceptShare} onDecline={(id) => setRequests((current) => current.map((item) => item.id === id ? { ...item, status: "Declined" } : item))} onCopy={(url) => void notifyCopy(url)} />
     if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} invites={invites} onSaveAnswer={saveAnswer} onCreateInvite={createInvite} onCopy={(value) => void notifyCopy(value)} onEditProfile={() => { setFocusDisplayName(true); setActiveView("settings") }} />
     return <SettingsView profile={profile} focusDisplayName={focusDisplayName} onDisplayNameFocused={clearDisplayNameFocus} dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
-  }, [selectedLink, selectedOpportunityForLink, selectedOpportunity, activeView, search, links, opportunities, requests, answers, invites, dark])
+  }
 
   return <div className="flex min-h-screen bg-background text-foreground">
     <Sidebar profile={profile} activeView={activeView} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} pendingShares={pendingShareCount} reviewCount={reviewCount} activeApplicationCount={activeApplicationCount} />
-    <div className="flex min-h-screen min-w-0 flex-1 flex-col"><Header profile={profile} activeView={activeView} search={search} onSearch={(value) => { setSearch(value); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} onAdd={() => setAddOpen(true)} dark={dark} onTheme={() => setDark((value) => !value)} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} onShareInbox={() => { setActiveView("shared"); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} />
-      <main className="min-w-0 flex-1 pb-20 md:pb-0">{page}</main>
+    <div className="flex min-h-screen min-w-0 flex-1 flex-col"><Header profile={profile} activeView={activeView} search={search} onSearch={(value) => { setSearch(value); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} onAdd={openAdd} dark={dark} onTheme={() => setDark((value) => !value)} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} onShareInbox={() => { setActiveView("shared"); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} />
+      <main className="min-w-0 flex-1 pb-20 md:pb-0">{renderPage()}</main>
     </div>
     <MobileNavigation activeView={activeView} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedOpportunityId(undefined) }} />
-    <AddLinkDialog open={addOpen} onOpenChange={setAddOpen} onSave={addLink} onToast={setToastMessage} />
+    <ItemFormDialog key={form.key} open={form.open} item={form.item} onOpenChange={(open) => setForm((current) => ({ ...current, open }))} onSaved={itemSaved} onOpenExisting={openExisting} />
     <ShareLinkDialog open={Boolean(shareItemId)} onOpenChange={(open) => { if (!open) setShareItemId(undefined) }} item={selectedShareItem} onShare={shareLink} onToast={setToastMessage} />
     <div className={`pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 transition-all duration-200 md:bottom-6 ${toastMessage ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`} aria-live="polite" aria-atomic="true"><div className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground px-4 py-3 text-xs font-medium text-background shadow-xl shadow-slate-950/15"><span className="flex size-5 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-400"><CheckIcon /></span>{toastMessage}</div></div>
   </div>
