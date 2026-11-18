@@ -32,7 +32,8 @@ Goal: sign in with the real account; signed-out visitors are redirected.
 
 Prerequisite (owner already did): Supabase project created, open signup disabled, owner user created, URL and publishable key in `.env.local`.
 
-- [ ] Install `@supabase/supabase-js` and `@supabase/ssr`; create `lib/supabase/` (browser client, server client, middleware session helper). Admin client with the secret key is server-only and added only when first needed
+- [x] Install `@supabase/supabase-js` and `@supabase/ssr`; create `lib/supabase/` (browser client, server client, middleware session helper). Admin client with the secret key is server-only and added only when first needed
+  - Note: Next.js 16 renamed middleware to `proxy` (`proxy.ts`, same behavior), so the session helper is `lib/supabase/proxy.ts`. Identity on the server is checked with `getClaims()`, which verifies the token.
 - [ ] Verify the connection with a minimal check and explain what it proves
 - [ ] Migration 1: `profiles` table with RLS; a database trigger or server step that creates a profile for each new user. Show the SQL to the owner before applying. Make sure the owner's existing user gets a profile row
 - [ ] Real login page (email and password) using Supabase Auth; logout; error states; remove the demo-only text
