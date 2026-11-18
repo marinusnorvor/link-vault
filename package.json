@@ -11,7 +11,9 @@
     "test:rls": "vitest run --no-file-parallelism rls.test",
     "test:rls:cleanup": "node scripts/rls-cleanup.mjs",
     "check:supabase": "node scripts/check-supabase.mjs",
-    "db:types": "supabase gen types typescript --remote --schema public > lib/database.types.ts"
+    "db:types": "supabase gen types typescript --remote --schema public > lib/database.types.ts",
+    "ext:build": "vite build --config extension/vite.config.mts",
+    "ext:watch": "vite build --watch --config extension/vite.config.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -32,6 +34,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
+    "@types/chrome": "^0.3.7",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -30,3 +30,5 @@ next-env.d.ts
 CLAUDE.md
 AGENTS.md
 .claude/
+# Built browser extension (contains public config values from .env.local)
+/extension/dist/

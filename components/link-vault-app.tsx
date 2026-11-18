@@ -78,7 +78,7 @@ function Header({ profile, activeView, search, onSearch, onAdd, dark, onTheme, o
   </header>
 }
 
-export function LinkVaultApp({ profile, initialItems, initialApplications }: { profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[] }) {
+export function LinkVaultApp({ profile, initialItems, initialApplications, initialItemId }: { profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[]; initialItemId?: string }) {
   const [activeView, setActiveView] = useState<View>("library")
   const [focusDisplayName, setFocusDisplayName] = useState(false)
   const clearDisplayNameFocus = useCallback(() => setFocusDisplayName(false), [])
@@ -94,7 +94,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications }: { p
   // The add/edit dialog: `key` remounts it so each opening starts from fresh values.
   const [form, setForm] = useState<{ open: boolean; item?: Item; key: number }>({ open: false, key: 0 })
   const [shareItemId, setShareItemId] = useState<string>()
-  const [selectedLinkId, setSelectedLinkId] = useState<string>()
+  const [selectedLinkId, setSelectedLinkId] = useState<string | undefined>(initialItemId)
   const [selectedApplicationId, setSelectedApplicationId] = useState<string>()
   const [toastMessage, setToastMessage] = useState("")
   const selectedLink = links.find((link) => link.id === selectedLinkId)

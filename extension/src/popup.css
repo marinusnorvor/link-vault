@@ -1,0 +1,16 @@
+/* Popup styles: the web app's design tokens without the web font (no request to Google). */
+@import "../../app/theme.css";
+
+@source "../src";
+@source "../../components/ui";
+@source "../../components/link-vault/item-image.tsx";
+
+html,
+body {
+  width: 380px;
+  margin: 0;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
