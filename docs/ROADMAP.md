@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 1**
+**Current milestone: 2**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -48,7 +48,8 @@ Prerequisite (owner already did): Supabase project created, open signup disabled
   - Note: a "Timezone" row in the Preferences card saves on change through a server action (`app/settings/actions.ts`); the server accepts only names the runtime knows (`lib/timezone.ts`) and stores the canonical spelling.
 - [x] "Forgot password" either works (Supabase reset flow) or is removed from the UI for now. Ask the owner which
   - Note: owner chose to keep it hidden for now; it is built in Milestone 6 once Resend handles email.
-- [ ] Add `supabase/tests/` with the RLS isolation test setup (two test users) and a first test for `profiles`
+- [x] Add `supabase/tests/` with the RLS isolation test setup (two test users) and a first test for `profiles`
+  - Note: `npm run test:rls` (10 tests for `profiles`) passed against the real project on 2026-11-18; `npm run test:rls:cleanup` found no leftover users.
 - [x] Update `docs/ARCHITECTURE.md` if anything changed
 
 Done when: owner can log in and out with the real account; visiting any page signed out redirects to `/login`; profile name appears in the UI; RLS test for `profiles` passes.
