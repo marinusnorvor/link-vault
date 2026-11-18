@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, FileText, Heart, Link2, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { ItemImage, SiteIcon } from "@/components/link-vault/item-image"
 import { siteLabel } from "@/components/link-vault/library-view"
 import { createItem, updateItem, type ItemResult } from "@/app/items/actions"
+import { formatApa } from "@/lib/citation/apa"
 import { publishedOnForInput, splitAuthors, splitTags, type ItemInput } from "@/lib/items/schema"
+import type { PageMetadata } from "@/lib/metadata/parse"
+import { parseHttpUrl } from "@/lib/url/normalize"
 import type { Opportunity, SharedRequest } from "@/lib/mock-data"
 import { ITEM_TYPES, ITEM_TYPE_LABELS, hasCitation, type Item, type ItemType } from "@/lib/types"
 
@@ -108,8 +111,49 @@ export function ItemFormDialog({ open, onOpenChange, item, onSaved, onOpenExisti
   const [error, setError] = useState("")
   const [duplicate, setDuplicate] = useState<{ id: string; title: string }>()
   const [pending, startTransition] = useTransition()
+  const [lookup, setLookup] = useState<"idle" | "loading" | "filled" | "failed">("idle")
   const editing = Boolean(item)
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => { setForm((current) => ({ ...current, [key]: value })); setError(""); setDuplicate(undefined) }
+  // Fields the user typed in are never overwritten by auto-fill.
+  const touched = useRef(new Set<keyof FormState>())
+  const lookupTimer = useRef<number | undefined>(undefined)
+  const lookupAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => { window.clearTimeout(lookupTimer.current); lookupAbort.current?.abort() }, [])
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => { touched.current.add(key); setForm((current) => ({ ...current, [key]: value })); setError(""); setDuplicate(undefined) }
+
+  // Reads the page's details (title, description, image, citation) and fills empty fields.
+  const fillFrom = (metadata: PageMetadata) => setForm((current) => {
+    const next = { ...current }
+    const fill = (key: keyof FormState, value: string | null | undefined) => {
+      if (value && !touched.current.has(key) && !String(next[key]).trim()) (next[key] as string) = value
+    }
+    fill("title", metadata.title)
+    fill("description", metadata.description)
+    fill("imageUrl", metadata.imageUrl)
+    fill("siteName", metadata.siteName)
+    fill("authors", metadata.authors.join("; "))
+    fill("publishedOn", metadata.publishedOn)
+    fill("publisher", metadata.publisher)
+    fill("doi", metadata.doi)
+    if (metadata.type && !touched.current.has("type")) next.type = metadata.type
+    return next
+  })
+  const scheduleLookup = (value: string) => {
+    window.clearTimeout(lookupTimer.current)
+    lookupAbort.current?.abort()
+    if (editing || !parseHttpUrl(value)) { setLookup("idle"); return }
+    lookupTimer.current = window.setTimeout(async () => {
+      const controller = new AbortController()
+      lookupAbort.current = controller
+      setLookup("loading")
+      try {
+        const response = await fetch("/api/metadata", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: value.trim() }), signal: controller.signal })
+        const body = (await response.json()) as { ok: boolean; metadata?: PageMetadata }
+        if (body.ok && body.metadata) { fillFrom(body.metadata); setLookup("filled") } else setLookup("failed")
+      } catch {
+        if (!controller.signal.aborted) setLookup("failed")
+      }
+    }, 500)
+  }
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -127,7 +171,7 @@ export function ItemFormDialog({ open, onOpenChange, item, onSaved, onOpenExisti
   }
 
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-[620px]"><form onSubmit={submit} className="flex flex-col gap-4"><DialogHeader><div className="mb-1 flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">{editing ? <Pencil className="size-5" /> : <Plus className="size-5" />}</div><DialogTitle className="text-lg">{editing ? "Edit saved link" : "Save a new link"}</DialogTitle><DialogDescription>{editing ? "Change any detail. Everything stays editable." : "Keep the good stuff close. Fill in what you know; everything stays editable."}</DialogDescription></DialogHeader>
-    <label className="flex flex-col gap-2 text-xs font-medium">Link URL<div className="relative"><Input autoFocus={!editing} value={form.url} onChange={(event) => set("url", event.target.value)} placeholder="https://example.com/article" inputMode="url" className="pr-10" /><Link2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /></div></label>
+    <label className="flex flex-col gap-2 text-xs font-medium">Link URL<div className="relative"><Input autoFocus={!editing} value={form.url} onChange={(event) => { set("url", event.target.value); scheduleLookup(event.target.value) }} placeholder="https://example.com/article" inputMode="url" className="pr-10" />{lookup === "loading" ? <span aria-label="Reading link details" className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" /> : <Link2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />}</div>{lookup === "filled" && <span role="status" className="flex items-center gap-1 text-[11px] font-normal text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="size-3.5" />Auto-filled from page. Every field stays editable.</span>}{lookup === "failed" && <span role="status" className="text-[11px] font-normal text-muted-foreground">Couldn&apos;t read details from that page. Fill in what you know.</span>}</label>
     <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_150px]"><label className="flex flex-col gap-2 text-xs font-medium">Title<Input value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="Give this link a name" /></label><label className="flex flex-col gap-2 text-xs font-medium">Type<Select value={form.type} onValueChange={(value) => { if (value) set("type", value as ItemType) }}><SelectTrigger className="w-full"><SelectValue placeholder="Choose type">{ITEM_TYPE_LABELS[form.type]}</SelectValue></SelectTrigger><SelectContent><SelectGroup>{ITEM_TYPES.map((type) => <SelectItem key={type} value={type}>{ITEM_TYPE_LABELS[type]}</SelectItem>)}</SelectGroup></SelectContent></Select></label></div>
     <div className="grid gap-4 sm:grid-cols-2"><label className="flex flex-col gap-2 text-xs font-medium">Website<Input value={form.siteName} onChange={(event) => set("siteName", event.target.value)} placeholder="example.com" /></label><label className="flex flex-col gap-2 text-xs font-medium">Organization <span className="text-[10px] font-normal text-muted-foreground">Optional</span><Input value={form.organization} onChange={(event) => set("organization", event.target.value)} placeholder="Who offers or publishes it" /></label></div>
     <label className="flex flex-col gap-2 text-xs font-medium">Preview image URL <span className="text-[10px] font-normal text-muted-foreground">Optional</span><Input value={form.imageUrl} onChange={(event) => set("imageUrl", event.target.value)} placeholder="https://example.com/image.jpg" inputMode="url" /></label>
@@ -180,13 +224,8 @@ export function ShareLinkDialog({ open, onOpenChange, item, onShare, onToast }: 
   </DialogContent></Dialog>
 }
 
-// Simple reference text until the APA formatter lands in Milestone 3.
-function citationText(item: Item) {
-  const year = item.publishedOn ? item.publishedOn.slice(0, 4) : "n.d."
-  const authors = item.authors.length ? item.authors.join(", ") : siteLabel(item)
-  const source = item.publisher ? ` ${item.publisher}.` : ""
-  const link = item.doi ? ` https://doi.org/${item.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//, "")}` : ` ${item.url}`
-  return `${authors} (${year}). ${item.title}.${source}${link}`
+function citationFor(item: Item) {
+  return formatApa({ type: item.type, title: item.title, url: item.url, authors: item.authors, publishedOn: item.publishedOn, publisher: item.publisher, siteName: item.siteName, doi: item.doi })
 }
 
 function longDate(value: string) {
@@ -228,7 +267,8 @@ export function LinkDetailView({ item, opportunity, onBack, onSave, onToggleFavo
   }
   const addTag = (event: React.FormEvent) => { event.preventDefault(); const tag = tagDraft.trim(); if (!tag || item.tags.some((entry) => entry.toLowerCase() === tag.toLowerCase())) return; save({ tags: [...item.tags, tag] }, (ok) => { if (ok) setTagDraft("") }) }
   const removeTag = (tag: string) => save({ tags: item.tags.filter((entry) => entry !== tag) })
-  const copyCitation = async () => { try { await navigator.clipboard.writeText(citationText(item)) } catch { /* Clipboard may be unavailable in an embedded preview. */ } setCitationCopied(true); onToast("Citation copied") }
+  const reference = citationFor(item)
+  const copyCitation = async () => { try { await navigator.clipboard.writeText(reference.text) } catch { /* Clipboard may be unavailable in an embedded preview. */ } setCitationCopied(true); onToast("Citation copied") }
   const confirmDelete = () => startTransition(async () => { if (await onDelete()) setDeleteOpen(false) })
   const citationField = (key: keyof CitationDraft, label: string, placeholder: string) => <label className="flex flex-col gap-1.5 text-[11px] font-medium">{label}<Input value={citation[key]} onChange={(event) => setCitation((current) => ({ ...current, [key]: event.target.value }))} onBlur={saveCitation} placeholder={placeholder} className="h-8 text-xs" /></label>
 
@@ -243,7 +283,7 @@ export function LinkDetailView({ item, opportunity, onBack, onSave, onToggleFavo
 
         <Card className="mt-7 border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="pb-3"><div className="flex items-center justify-between gap-4"><div><CardTitle className="text-base">Your note</CardTitle><p className="mt-1 text-xs text-muted-foreground">A private thought to keep with this link.</p></div><Pencil className="size-4 text-muted-foreground" /></div></CardHeader><CardContent><Textarea value={note} onChange={(event) => { setNote(event.target.value); setNoteStatus("") }} onBlur={saveNote} maxLength={20000} rows={4} placeholder="Why did you save this? What should you remember?" className="resize-y border-0 bg-muted/45 focus-visible:ring-1 focus-visible:ring-indigo-500/35" /><p role="status" className="mt-2 text-[10px] text-muted-foreground">{noteStatus || "Saved when you click outside the note"}</p></CardContent></Card>
 
-        {hasCitation(item.type) && <Card className="mt-4 border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="flex-row items-center justify-between gap-3 pb-3"><div><CardTitle className="text-base">Citation</CardTitle><p className="mt-1 text-xs text-muted-foreground">Formatted in a simple APA-style reference.</p></div><Button type="button" variant="outline" size="sm" onClick={copyCitation} className="rounded-lg"><Copy data-icon="inline-start" />{citationCopied ? "Copied" : "Copy"}</Button></CardHeader><CardContent><div className="rounded-lg bg-muted/45 p-3.5 text-sm leading-relaxed text-muted-foreground">{citationText(item)}</div><div className="mt-4 grid gap-3 sm:grid-cols-2">{citationField("authors", "Author(s), separated by ;", "Smith, J.; Doe, A.")}{citationField("publishedOn", "Publication date", "2026 or 2026-03-14")}{citationField("publisher", "Publisher or journal", "Publisher name")}{citationField("doi", "DOI", "10.0000/example")}</div></CardContent></Card>}
+        {hasCitation(item.type) && <Card className="mt-4 border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="flex-row items-center justify-between gap-3 pb-3"><div><CardTitle className="text-base">Citation</CardTitle><p className="mt-1 text-xs text-muted-foreground">APA 7 style. Check it before you use it.</p></div><Button type="button" variant="outline" size="sm" onClick={copyCitation} className="rounded-lg"><Copy data-icon="inline-start" />{citationCopied ? "Copied" : "Copy"}</Button></CardHeader><CardContent><div className="rounded-lg bg-muted/45 p-3.5 text-sm leading-relaxed text-muted-foreground">{reference.segments.map((segment, index) => segment.italic ? <em key={index}>{segment.text}</em> : <span key={index}>{segment.text}</span>)}</div>{reference.incomplete && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">Incomplete: add {reference.missing.join(", ")} below for a full reference.</p>}<div className="mt-4 grid gap-3 sm:grid-cols-2">{citationField("authors", "Author(s), separated by ;", "Smith, J.; Doe, A.")}{citationField("publishedOn", "Publication date", "2026 or 2026-03-14")}{citationField("publisher", "Publisher or journal", "Publisher name")}{citationField("doi", "DOI", "10.0000/example")}</div></CardContent></Card>}
       </div>
 
       <aside className="flex flex-col gap-4">
