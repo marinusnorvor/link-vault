@@ -6,7 +6,7 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/login")).toBe(true)
     expect(isPublicPath("/invite/abc123")).toBe(true)
     expect(isPublicPath("/")).toBe(false)
-    expect(isPublicPath("/extension-preview")).toBe(false)
+    expect(isPublicPath("/applications")).toBe(false)
     expect(isPublicPath("/login-other")).toBe(false)
     expect(isPublicPath("/invite")).toBe(false)
     expect(isPublicPath("/forgot-password")).toBe(true)
@@ -18,7 +18,7 @@ describe("isPublicPath", () => {
 describe("redirectFor", () => {
   it("sends signed-out visitors on private pages to /login", () => {
     expect(redirectFor("/", false)).toBe("/login")
-    expect(redirectFor("/extension-preview", false)).toBe("/login")
+    expect(redirectFor("/applications", false)).toBe("/login")
   })
 
   it("lets signed-out visitors open public pages", () => {

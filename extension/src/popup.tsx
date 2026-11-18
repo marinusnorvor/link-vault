@@ -1,5 +1,5 @@
 // The extension popup: sign in, save the current page, browse saved links.
-// Based on the v0 popup design (components/link-vault-popup.tsx) with real data.
+// Based on the original v0 popup design, with real data.
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import type { Session } from "@supabase/supabase-js"
 import { Bell, BookOpen, Check, ChevronDown, ExternalLink, Globe2, Library, Link2, LockKeyhole, LogOut, Moon, Plus, Search, Sun, Tag, X } from "lucide-react"

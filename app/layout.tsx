@@ -5,7 +5,6 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'Link Vault',
   description: 'Save links you find while browsing, with previews, review reminders, an applications tracker, and sharing with friends.',
-  generator: 'v0.app',
   icons: {
     icon: [
       {
