@@ -235,6 +235,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           email: string | null
+          email_reminders: boolean
           id: string
           timezone: string
           username: string | null
@@ -243,6 +244,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          email_reminders?: boolean
           id: string
           timezone?: string
           username?: string | null
@@ -251,6 +253,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          email_reminders?: boolean
           id?: string
           timezone?: string
           username?: string | null
@@ -292,6 +295,48 @@ export type Database = {
           },
         ]
       }
+      reminders: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          owner_id: string
+          remind_at: string
+          sent_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          owner_id?: string
+          remind_at: string
+          sent_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          owner_id?: string
+          remind_at?: string
+          sent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reminders_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminders_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tags: {
         Row: {
           created_at: string
@@ -326,9 +371,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_due_reminders: {
+        Args: { p_limit?: number; p_owner?: string }
+        Returns: {
+          claimed_at: string
+          display_name: string
+          email: string
+          email_reminders: boolean
+          item_id: string
+          remind_at: string
+          reminder_id: string
+          timezone: string
+          title: string
+          url: string
+        }[]
+      }
       consume_rate_limit: {
         Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
+      }
+      release_reminder: {
+        Args: { p_claimed_at: string; p_id: string }
+        Returns: undefined
       }
       set_item_tags: {
         Args: { p_item_id: string; p_names: string[] }
