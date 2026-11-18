@@ -74,3 +74,23 @@ export async function listLeftoverTestUsers(admin) {
   }
   return found
 }
+
+// Signs the test user in through @supabase/ssr and returns a Cookie header for requests to the
+// local dev server (smoke tests). Uses a one-time magic-link token generated with the admin
+// client, so no email is sent.
+export async function sessionCookieHeader(env, admin, email) {
+  if (!isRlsTestEmail(email)) throw new Error("Session cookies are only created for RLS test users.")
+  const { createServerClient } = await import("@supabase/ssr")
+  const jar = new Map()
+  const client = createServerClient(env.url, env.publishableKey, {
+    cookies: {
+      getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+      setAll: (list) => list.forEach(({ name, value }) => jar.set(name, value)),
+    },
+  })
+  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email })
+  if (error) throw new Error(`Could not create a sign-in link: ${error.message}`)
+  const verify = await client.auth.verifyOtp({ type: "magiclink", token_hash: data.properties.hashed_token })
+  if (verify.error) throw new Error(`Could not sign in: ${verify.error.message}`)
+  return [...jar].map(([name, value]) => `${name}=${value}`).join("; ")
+}

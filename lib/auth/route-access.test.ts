@@ -30,4 +30,10 @@ describe("redirectFor", () => {
   it("lets signed-in users open private pages", () => {
     expect(redirectFor("/", true)).toBeNull()
   })
+
+  it("never redirects API routes (they answer 401 themselves)", () => {
+    expect(redirectFor("/api/metadata", false)).toBeNull()
+    expect(redirectFor("/api/cron/reminders", false)).toBeNull()
+    expect(redirectFor("/apix", false)).toBe("/login")
+  })
 })
