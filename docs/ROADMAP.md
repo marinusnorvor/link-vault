@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 7**
+**Current milestone: 8**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -172,13 +172,19 @@ Done when: a reminder set for 5 minutes ahead arrives by email once.
 
 Goal: bring in friends and send them links.
 
-- [ ] Migration 5: `invites`, `shares` with RLS. Show the SQL first
-- [ ] Settings, Invites: generate link (shown once), list with status, revoke
-- [ ] `/invite/[code]` real flow as described in ARCHITECTURE.md (atomic claim, admin user creation, profile creation, sign-in)
-- [ ] Tests for invite edge cases: reused, expired, revoked, simultaneous redemption
-- [ ] Share dialog: exact lookup by email or username, optional message, include-note option, "invite someone new" for unknown emails
-- [ ] Shared with me inbox: accept (idempotent copy into recipient's library) or decline; "Sent by you" tab; unread badge
-- [ ] RLS tests for shares and invites
+- [x] Migration 5: `invites`, `shares` with RLS. Show the SQL first
+  - Note: `20261118170000_invites_shares.sql` (applied under the owner's pre-approval). Adds server-only `claim_invite`, `release_invite`, `complete_invite`. Users cannot choose an invite's expiry or un-revoke it; share recipients can only move a share out of pending.
+- [x] Settings, Invites: generate link (shown once), list with status, revoke
+  - Note: The v0 invite cards on the Profile page were removed; invites live in Settings as the roadmap says. At most 20 open invites per user.
+- [x] `/invite/[code]` real flow as described in ARCHITECTURE.md (atomic claim, admin user creation, profile creation, sign-in)
+  - Note: Logic in `lib/invites/redeem.ts`. The page only shows the form for a usable invite; the claim happens on submit.
+- [x] Tests for invite edge cases: reused, expired, revoked, simultaneous redemption
+  - Note: `supabase/tests/invites-shares.rls.test.ts` (5 simultaneous claims, one winner) and `supabase/tests/invite-redeem.rls.test.ts` (real signups with temporary accounts).
+- [x] Share dialog: exact lookup by email or username, optional message, include-note option, "invite someone new" for unknown emails
+  - Note: Lookup is rate-limited (20 per minute, `user_lookup` bucket) and returns only an id and a display name.
+- [x] Shared with me inbox: accept (idempotent copy into recipient's library) or decline; "Sent by you" tab; unread badge
+  - Note: Acceptance in `lib/shares/accept.ts`, tested for double clicks and simultaneous accepts; an existing item for the same URL is kept (decision 29).
+- [x] RLS tests for shares and invites
 
 Done when: the owner invites a friend, the friend signs up, and a link is shared and accepted between the two accounts.
 

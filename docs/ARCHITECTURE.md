@@ -122,7 +122,7 @@ A saved link or note.
 - `status` enum: `unused | used | revoked`
 - `expires_at` timestamptz
 - `used_by` uuid nullable, `used_at` timestamptz nullable
-- RLS: creator can select and insert their own invites and revoke unused ones. Token checking and redemption happen only in server code with the secret key.
+- RLS: creator can select and insert their own invites and revoke unused ones (status unused -> revoked only). Users choose only the hash; `expires_at` is always now() + 7 days. Token checking and redemption happen only in server code with the secret key, through `claim_invite(hash)` (atomic), `release_invite(id)` and `complete_invite(id, user)`.
 
 ### shares (Milestone 7)
 - `sender_id`, `recipient_id` references profiles
@@ -130,7 +130,7 @@ A saved link or note.
 - `message` text nullable
 - `status` enum: `pending | accepted | declined`
 - `responded_at` timestamptz nullable
-- RLS: the sender can select and insert their own shares; the recipient can select shares addressed to them and update only `status` and `responded_at`.
+- RLS: the sender can select and insert their own shares (always pending); the recipient can select shares addressed to them and update only `status` and `responded_at`, and never back to pending. A user cannot share with themselves. Nobody can delete shares.
 - Because the share carries a snapshot, the recipient never needs read access to the sender's items.
 - Accepting: server code creates a new `items` row owned by the recipient from the snapshot (`source = 'shared'`, `shared_from = sender_id`), then marks the share accepted. It must be idempotent: a double click must not create two items.
 
@@ -183,7 +183,8 @@ A pure function that turns citation fields into an APA-style string by type (art
 - `/reset-password` verifies the token only when the new password is submitted, then signs the user in.
 
 ### Sharing and user lookup
-- The sender types an email or username. The server looks up the exact match only and returns just the user id and display name. No browsing of other users, no partial matches, rate-limited.
+- The sender types an email or username. The server looks up the exact match only and returns just the user id and display name. No browsing of other users, no partial matches, rate-limited (`user_lookup`, 20 per minute).
+- Acceptance (`lib/shares/accept.ts`): the recipient's client moves the share from pending to accepted in one statement (only one caller wins); the snapshot is validated with the normal item schema; server code creates the copy (`source = 'shared'`, `shared_from = sender`). If the URL is already saved, the recipient's item is kept. On failure the share returns to pending.
 - Share creation stores the snapshot. The recipient accepts or declines in **Shared with me**.
 - If the email has no account, the UI offers to create an invite link instead.
 
