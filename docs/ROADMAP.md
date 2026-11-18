@@ -1,0 +1,146 @@
+# Roadmap
+
+Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
+
+**Current milestone: 0**
+
+## Milestone 0: Housekeeping and routing
+
+Goal: a clean, committed starting point where `/` shows the real app.
+
+- [ ] `git init` and first commit of the v0 export (before any change)
+- [ ] Install packages (`npm install`), confirm `npm run dev` works
+- [ ] `.gitignore`: keep ignoring `.env*` but allow `.env.example` (`!.env.example`)
+- [ ] Create `.env.example` with the variable names from ARCHITECTURE.md (no values). Confirm `.env.local` exists and is ignored
+- [ ] Turn off `ignoreBuildErrors` in `next.config.mjs`; run type-check and lint; fix or list the errors found (tell the owner the count and nature before fixing a large number)
+- [ ] Fix the root layout title and description (still says "Link Vault Extension")
+- [ ] Route `/` to the main app (`LinkVaultApp`); move the popup to `/extension-preview`
+- [ ] Add Vitest and a `npm test` script with one trivial passing test
+- [ ] Fill in the Commands section in `CLAUDE.md` with confirmed commands
+
+Done when: app runs at `/` with mock data, popup at `/extension-preview`, type-check and lint pass, everything committed.
+
+## Milestone 1: Supabase connection and login
+
+Goal: sign in with the real account; signed-out visitors are redirected.
+
+Prerequisite (owner already did): Supabase project created, open signup disabled, owner user created, URL and publishable key in `.env.local`.
+
+- [ ] Install `@supabase/supabase-js` and `@supabase/ssr`; create `lib/supabase/` (browser client, server client, middleware session helper). Admin client with the secret key is server-only and added only when first needed
+- [ ] Verify the connection with a minimal check and explain what it proves
+- [ ] Migration 1: `profiles` table with RLS; a database trigger or server step that creates a profile for each new user. Show the SQL to the owner before applying. Make sure the owner's existing user gets a profile row
+- [ ] Real login page (email and password) using Supabase Auth; logout; error states; remove the demo-only text
+- [ ] Middleware route guard: signed-out users go to `/login`; signed-in users on `/login` go to `/`
+- [ ] Replace the hardcoded "Jordan Lee" in the sidebar, header, Profile and Settings with the signed-in user's profile (name, email)
+- [ ] Settings: timezone field saved to `profiles.timezone`
+- [ ] "Forgot password" either works (Supabase reset flow) or is removed from the UI for now. Ask the owner which
+- [ ] Add `supabase/tests/` with the RLS isolation test setup (two test users) and a first test for `profiles`
+- [ ] Update `docs/ARCHITECTURE.md` if anything changed
+
+Done when: owner can log in and out with the real account; visiting any page signed out redirects to `/login`; profile name appears in the UI; RLS test for `profiles` passes.
+
+## Milestone 2: Library with real data
+
+Goal: replace the WhatsApp habit. Add, view, edit and delete links for real.
+
+- [ ] Migration 2: `items`, `tags`, `item_tags` with enums, constraints and RLS. Show the SQL first
+- [ ] Types matching the database in `lib/types.ts`; adapt UI components to them
+- [ ] Library list from the database (grid and list views), with loading, empty and error states
+- [ ] Add link (manual): URL, title, description, image URL, type, organization, note, tags, favorite. Duplicate check on normalized URL, with a friendly "already saved" response
+- [ ] Item detail page; edit; delete with confirmation
+- [ ] Favorites toggle, and the Favorites view
+- [ ] Search and filters (type, tag, favorites), and sorting. Server-side or client-side is fine at this size; keep it simple
+- [ ] Image fallback placeholder everywhere an image is shown (library cards, detail page, popup preview)
+- [ ] Remove mock data for links; keep mock data for later milestones' screens only until they are built
+- [ ] RLS tests for `items`, `tags`, `item_tags`
+
+Done when: owner can save, find, edit and delete real links; data survives refresh; RLS tests pass; the owner has used it for a day.
+
+## Milestone 3: Automatic metadata and citations
+
+Goal: paste a link and see it fill itself in.
+
+- [ ] `lib/metadata/`: SSRF guard with unit tests (private IPs, redirects to private IPs, non-http schemes, huge responses, timeouts)
+- [ ] Parsers: citation meta tags, JSON-LD, Open Graph, Twitter, Dublin Core, fallbacks; unit tests with saved HTML samples
+- [ ] `POST /api/metadata`: requires login, validates input with zod, rate-limited
+- [ ] Optional DOI lookup via Crossref, non-fatal on failure
+- [ ] Add-link dialog: paste URL, loading state, auto-fill, all fields editable, "Auto-filled from page" note; replace the fake `guessDetails()`
+- [ ] Citation fields for Article, Book, Paper; APA formatter in `lib/citation/` with unit tests; Copy citation button
+- [ ] Item detail shows the formatted citation
+
+Done when: pasting typical article, paper (with DOI), book and plain pages fills sensible fields; hostile URLs are refused; tests pass.
+
+Suggested point to start using the app daily.
+
+## Milestone 4: Opportunities and applications
+
+Goal: track what the owner is applying for.
+
+- [ ] Migration 3: `applications`, `checklist_entries` with RLS. Show the SQL first
+- [ ] Opportunities page: items of type opportunity with no application and `not_applying = false`; actions Start application (dialog: optional deadline, creates the application and an optional starter checklist) and Not applying
+- [ ] My applications: table view with status, deadline highlighting (overdue red, within 7 days amber), checklist progress, last updated; filters by status; sort by deadline
+- [ ] Optional board view by status (ask the owner at the start of this milestone whether to keep it)
+- [ ] Application detail: status, deadline, applied date, notes, checklist (add, tick, remove, reorder optional, progress bar), link to the item
+- [ ] Sidebar counts for Opportunities and active applications
+- [ ] RLS tests for both tables
+
+Done when: the full flow works: save opportunity, then start application, track it to a final status.
+
+## Milestone 5: Chrome/Edge extension
+
+Goal: save and view from any page.
+
+- [ ] Choose the build tool (WXT or Vite) and explain the choice in a few lines; create `extension/`
+- [ ] Manifest V3 with minimal permissions (see ARCHITECTURE.md)
+- [ ] Popup UI from `components/link-vault-popup.tsx`, with demo-only parts removed (fake current page, preview empty-state button, sign-in toggle)
+- [ ] Sign-in in the popup with the same account; session kept in extension storage; refresh handling
+- [ ] Save tab: read the current tab's URL and meta tags, show the preview, type, tags, note, optional reminder field (disabled until Milestone 6), Save; "Already saved" detection
+- [ ] Library tab: recent and searchable items with previews; click opens the link
+- [ ] Instructions for loading the unpacked extension in Chrome and Edge
+- [ ] Test: items saved in the extension appear in the web app and vice versa
+
+Done when: owner installs the unpacked extension and uses it on real pages.
+
+## Milestone 6: Reminders
+
+Goal: optional review reminders by email.
+
+- [ ] Check current free-tier limits for schedulers and choose Supabase `pg_cron`, an Edge Function, or Vercel Cron; record the choice in DECISIONS.md
+- [ ] Migration 4: `reminders` with RLS
+- [ ] Reminder UI on add and edit (date and time in the user's timezone), the Review later view, bell indicator on cards
+- [ ] Enable the reminder field in the extension
+- [ ] Resend setup (sandbox sender is fine at first); email template; `/api/cron/reminders` protected by `CRON_SECRET`; claim-then-send logic so retries never double-send
+- [ ] Settings: toggle for email reminders
+- [ ] Tests for timezone conversion and for the claim logic
+
+Done when: a reminder set for 5 minutes ahead arrives by email once.
+
+## Milestone 7: Invites and sharing
+
+Goal: bring in friends and send them links.
+
+- [ ] Migration 5: `invites`, `shares` with RLS. Show the SQL first
+- [ ] Settings, Invites: generate link (shown once), list with status, revoke
+- [ ] `/invite/[code]` real flow as described in ARCHITECTURE.md (atomic claim, admin user creation, profile creation, sign-in)
+- [ ] Tests for invite edge cases: reused, expired, revoked, simultaneous redemption
+- [ ] Share dialog: exact lookup by email or username, optional message, include-note option, "invite someone new" for unknown emails
+- [ ] Shared with me inbox: accept (idempotent copy into recipient's library) or decline; "Sent by you" tab; unread badge
+- [ ] RLS tests for shares and invites
+
+Done when: the owner invites a friend, the friend signs up, and a link is shared and accepted between the two accounts.
+
+## Milestone 8: Profile answers, export and polish
+
+- [ ] Migration 6: `profile_entries` with RLS
+- [ ] Profile & answers: add, edit, delete, copy
+- [ ] CSV export route with formula-injection protection
+- [ ] Remove all remaining mock data, demo banners and leftover fake text
+- [ ] Accessibility and responsive pass (keyboard use, focus states, phone width)
+- [ ] Production deploy on Vercel; set environment variables; configure Supabase auth URLs for the production domain
+- [ ] README with setup, deploy and extension install instructions
+
+Done when: no mock data remains, the app is deployed, and the owner is using it daily.
+
+## Later ideas (not committed)
+
+Shared collections, Firefox and Safari support, browser notifications for reminders, calendar export of deadlines, AI summaries.
