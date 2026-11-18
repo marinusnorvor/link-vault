@@ -8,7 +8,8 @@ Work milestone by milestone. Stop at the end of each milestone, tell the owner h
 
 Goal: a clean, committed starting point where `/` shows the real app.
 
-- [ ] `git init` and first commit of the v0 export (before any change)
+- [x] `git init` and first commit of the v0 export (before any change)
+  - Note: committed as two commits (v0 export, then docs/). CLAUDE.md and `.claude/` are git-ignored by owner's choice.
 - [ ] Install packages (`npm install`), confirm `npm run dev` works
 - [ ] `.gitignore`: keep ignoring `.env*` but allow `.env.example` (`!.env.example`)
 - [ ] Create `.env.example` with the variable names from ARCHITECTURE.md (no values). Confirm `.env.local` exists and is ignored
