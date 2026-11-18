@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState, useTransition } from "react"
 import { ArrowDownToLine, ArrowUpRight, Bell, Check, Copy, HelpCircle, Plus, Settings2, ShieldCheck, UserRound, Users, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,8 @@ import { Textarea } from "@/components/ui/textarea"
 import type { Invite, ProfileAnswer, SharedRequest } from "@/lib/mock-data"
 import { signOut } from "@/app/login/actions"
 import type { CurrentProfile } from "@/lib/profile-display"
+import { timeZoneOptions } from "@/lib/timezone"
+import { saveTimezone } from "@/app/settings/actions"
 
 function SectionHeading({ eyebrow, title, description, trailing }: { eyebrow: string; title: string; description: string; trailing?: React.ReactNode }) {
   return <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 text-xs font-medium text-indigo-600 dark:text-indigo-300">{eyebrow}</div><h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[34px]">{title}</h1><p className="mt-2 text-sm text-muted-foreground">{description}</p></div>{trailing}</div>
@@ -80,6 +82,30 @@ export function ProfileAnswersView({ profile, answers, invites, onSaveAnswer, on
   </div>
 }
 
+// Saves on change. The server validates the value again before storing it.
+function TimezoneSetting({ initial }: { initial: string }) {
+  const [timezone, setTimezone] = useState(initial)
+  const [status, setStatus] = useState<{ kind: "saved" | "error"; text: string }>()
+  const [pending, startTransition] = useTransition()
+  const options = useMemo(() => timeZoneOptions(initial), [initial])
+  const change = (value: string) => {
+    const previous = timezone
+    setTimezone(value)
+    setStatus(undefined)
+    startTransition(async () => {
+      const result = await saveTimezone(value)
+      if (result.ok) {
+        setTimezone(result.timezone)
+        setStatus({ kind: "saved", text: "Saved" })
+      } else {
+        setTimezone(previous)
+        setStatus({ kind: "error", text: result.error })
+      }
+    })
+  }
+  return <div className="flex items-center justify-between gap-5 py-4 last:pb-0"><div><p className="text-sm font-medium"><label htmlFor="timezone-setting">Timezone</label></p><p className="mt-1 text-xs text-muted-foreground">Used for reminder dates and times.</p>{status && <p role={status.kind === "error" ? "alert" : "status"} className={`mt-1 text-xs ${status.kind === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{status.text}</p>}</div><select id="timezone-setting" value={timezone} disabled={pending} onChange={(event) => change(event.target.value)} className="h-9 max-w-[55%] rounded-lg border border-border bg-background px-3 text-xs outline-none disabled:opacity-60">{options.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></div>
+}
+
 export function SettingsView({ profile, dark, onThemeChange, onExport }: { profile: CurrentProfile; dark: boolean; onThemeChange: (enabled: boolean) => void; onExport: () => void }) {
   const [emailAlerts, setEmailAlerts] = useState(true)
   const [deadlineReminders, setDeadlineReminders] = useState(true)
@@ -89,7 +115,7 @@ export function SettingsView({ profile, dark, onThemeChange, onExport }: { profi
     <div className="flex flex-col gap-5">
       <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><UserRound className="size-4" /></div><CardTitle className="text-base">Account</CardTitle><CardDescription>Your basic account details.</CardDescription></CardHeader><CardContent className="grid gap-5 sm:grid-cols-2"><div><p className="text-xs text-muted-foreground">Full name</p><p className="mt-1.5 text-sm font-medium">{profile.displayName?.trim() || "Not set"}</p></div><div><p className="text-xs text-muted-foreground">Email address</p><p className="mt-1.5 text-sm font-medium">{profile.email}</p></div><form action={signOut}><Button type="submit" variant="outline" className="rounded-lg">Sign out</Button></form></CardContent></Card>
       <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><Bell className="size-4" /></div><CardTitle className="text-base">Notifications</CardTitle><CardDescription>Choose what you&apos;d like a gentle nudge about.</CardDescription></CardHeader><CardContent className="divide-y divide-border/70">{[["Email updates", "A monthly note with new features and little improvements.", emailAlerts, setEmailAlerts], ["Deadline reminders", "A heads-up when an opportunity deadline is getting close.", deadlineReminders, setDeadlineReminders], ["Shared links", "Let me know when someone shares something with me.", sharedAlerts, setSharedAlerts]].map(([title, description, checked, setChecked]) => <div key={String(title)} className="flex items-center justify-between gap-5 py-4 first:pt-0 last:pb-0"><div><p className="text-sm font-medium">{String(title)}</p><p className="mt-1 text-xs text-muted-foreground">{String(description)}</p></div><Switch checked={Boolean(checked)} onCheckedChange={setChecked as (value: boolean) => void} aria-label={String(title)} /></div>)}</CardContent></Card>
-      <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><Settings2 className="size-4" /></div><CardTitle className="text-base">Preferences</CardTitle><CardDescription>Make your workspace a little more comfortable.</CardDescription></CardHeader><CardContent className="divide-y divide-border/70"><div className="flex items-center justify-between gap-5 py-4 first:pt-0"><div><p className="text-sm font-medium">Dark appearance</p><p className="mt-1 text-xs text-muted-foreground">A softer view for evenings and low light.</p></div><Switch checked={dark} onCheckedChange={onThemeChange} aria-label="Dark appearance" /></div><div className="flex items-center justify-between gap-5 py-4 last:pb-0"><div><p className="text-sm font-medium">Default library view</p><p className="mt-1 text-xs text-muted-foreground">Choose how your saved links appear.</p></div><select defaultValue="Grid" className="h-9 rounded-lg border border-border bg-background px-3 text-xs outline-none"><option>Grid</option><option>List</option></select></div></CardContent></Card>
+      <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><Settings2 className="size-4" /></div><CardTitle className="text-base">Preferences</CardTitle><CardDescription>Make your workspace a little more comfortable.</CardDescription></CardHeader><CardContent className="divide-y divide-border/70"><div className="flex items-center justify-between gap-5 py-4 first:pt-0"><div><p className="text-sm font-medium">Dark appearance</p><p className="mt-1 text-xs text-muted-foreground">A softer view for evenings and low light.</p></div><Switch checked={dark} onCheckedChange={onThemeChange} aria-label="Dark appearance" /></div><div className="flex items-center justify-between gap-5 py-4 last:pb-0"><div><p className="text-sm font-medium">Default library view</p><p className="mt-1 text-xs text-muted-foreground">Choose how your saved links appear.</p></div><select defaultValue="Grid" className="h-9 rounded-lg border border-border bg-background px-3 text-xs outline-none"><option>Grid</option><option>List</option></select></div><TimezoneSetting initial={profile.timezone} /></CardContent></Card>
       <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><ShieldCheck className="size-4" /></div><CardTitle className="text-base">Privacy & data</CardTitle><CardDescription>Your saved links and notes belong to you.</CardDescription></CardHeader><CardContent><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-medium">Export your data</p><p className="mt-1 text-xs text-muted-foreground">Download a copy of your saved links, tags, and notes.</p></div><Button type="button" variant="outline" onClick={onExport} className="rounded-lg"><ArrowDownToLine data-icon="inline-start" />Export library</Button></div><div className="mt-5 border-t border-border/70 pt-4"><p className="text-xs leading-relaxed text-muted-foreground">This prototype keeps your changes in the current session only. Nothing is uploaded or shared with a server.</p></div></CardContent></Card>
       <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardContent className="flex items-center gap-3 p-4"><span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"><HelpCircle className="size-4" /></span><div className="flex-1"><p className="text-sm font-medium">Need a hand?</p><p className="mt-0.5 text-xs text-muted-foreground">We&apos;re always happy to help you get organized.</p></div><Button type="button" variant="ghost" size="sm" className="rounded-lg">Get help<ArrowUpRight data-icon="inline-end" /></Button></CardContent></Card>
     </div>
