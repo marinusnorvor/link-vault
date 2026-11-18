@@ -49,7 +49,7 @@ Prerequisite (owner already did): Supabase project created, open signup disabled
 - [x] "Forgot password" either works (Supabase reset flow) or is removed from the UI for now. Ask the owner which
   - Note: owner chose to keep it hidden for now; it is built in Milestone 6 once Resend handles email.
 - [ ] Add `supabase/tests/` with the RLS isolation test setup (two test users) and a first test for `profiles`
-- [ ] Update `docs/ARCHITECTURE.md` if anything changed
+- [x] Update `docs/ARCHITECTURE.md` if anything changed
 
 Done when: owner can log in and out with the real account; visiting any page signed out redirects to `/login`; profile name appears in the UI; RLS test for `profiles` passes.
 
