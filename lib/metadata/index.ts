@@ -1,9 +1,10 @@
 // Server-only: fetch a page safely, read its metadata, and fill gaps from Crossref when it has a DOI.
 import { lookupDoi, type CrossrefWork } from "./crossref"
-import { parseMetadata, type PageMetadata } from "./parse"
+import type { PageMetadata } from "./extract"
+import { parseMetadata } from "./parse"
 import { safeFetchHtml } from "./safe-fetch"
 
-export type { PageMetadata } from "./parse"
+export type { PageMetadata } from "./extract"
 export { FetchRefused } from "./safe-fetch"
 
 // Crossref only fills what the page did not provide; the page's own values win.

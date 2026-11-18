@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { mergeCrossref } from "./index"
-import type { PageMetadata } from "./parse"
+import type { PageMetadata } from "./extract"
 
 const page: PageMetadata = { title: "Page title", description: "d", imageUrl: null, siteName: "site", type: null, authors: [], publishedOn: null, publisher: null, doi: "10.1000/x" }
 

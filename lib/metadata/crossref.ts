@@ -1,7 +1,7 @@
 // Optional DOI lookup on the public Crossref API. Always non-fatal: any problem returns null.
 // The host is fixed (api.crossref.org), so this does not go through the SSRF-guarded fetcher.
 import type { ItemType } from "@/lib/types"
-import { cleanText, normalizeDoi } from "./parse"
+import { cleanText, normalizeDoi } from "./extract"
 
 export type CrossrefWork = {
   title: string | null
