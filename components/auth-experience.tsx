@@ -1,14 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useActionState, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Eye, EyeOff, Link2, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { signIn, type SignInState } from "@/app/login/actions"
 
 export function AuthExperience({ mode }: { mode: "login" | "invite" }) {
   const [showPassword, setShowPassword] = useState(false)
+  // Invite mode is still the v0 mock until Milestone 7.
   const [complete, setComplete] = useState(false)
+  const [signInState, signInAction, signingIn] = useActionState<SignInState, FormData>(signIn, {})
   const invited = mode === "invite"
   const submit = (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); setComplete(true) }
 
@@ -21,19 +24,19 @@ export function AuthExperience({ mode }: { mode: "login" | "invite" }) {
         <div className="flex items-center gap-2 text-[11px] text-indigo-100/70"><ShieldCheck className="size-4" />Your ideas stay yours.</div>
       </section>
       <section className="px-6 py-8 sm:px-10 sm:py-11 lg:px-12 lg:py-12">
-        <Link href="/" className="mb-9 inline-flex items-center gap-2 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white md:mb-11"><ArrowLeft className="size-3.5" />Back to Link Vault</Link>
+        {invited && <Link href="/" className="mb-9 inline-flex items-center gap-2 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white md:mb-11"><ArrowLeft className="size-3.5" />Back to Link Vault</Link>}
         <div className="mb-7 flex items-center gap-3 md:hidden"><span className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white"><Link2 className="size-5" /></span><span className="text-base font-semibold tracking-[-0.03em]">link vault</span></div>
         <div className="mb-7"><span className="mb-4 flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">{invited ? <Sparkles className="size-5" /> : <LockKeyhole className="size-5" />}</span><h2 className="text-2xl font-semibold tracking-[-0.04em]">{complete ? (invited ? "You’re all set." : "Welcome back.") : (invited ? "You’ve been invited" : "Welcome back")}</h2><p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{complete ? (invited ? "Your invite is ready. Head to your sign in to explore your new space." : "Your Link Vault demo is ready to explore.") : (invited ? "A friend saved a little space for you. Create an account to join them." : "Sign in to pick up right where you left off.")}</p></div>
-        {complete ? <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"><CheckCircle2 className="mb-2 size-5" />This is a front-end prototype. Your form was not sent to a server.<Link href={invited ? "/login" : "/"} className="mt-4 flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white transition hover:bg-indigo-700">{invited ? "Go to sign in" : "Explore the demo"}<ArrowRight className="size-4" /></Link></div> : <form onSubmit={submit} className="flex flex-col gap-4">
+        {complete ? <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"><CheckCircle2 className="mb-2 size-5" />This is a front-end prototype. Your form was not sent to a server.<Link href={invited ? "/login" : "/"} className="mt-4 flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white transition hover:bg-indigo-700">{invited ? "Go to sign in" : "Explore the demo"}<ArrowRight className="size-4" /></Link></div> : <form onSubmit={invited ? submit : undefined} action={invited ? undefined : signInAction} className="flex flex-col gap-4">
           {invited && <label className="flex flex-col gap-2 text-xs font-medium">Your name<Input autoComplete="name" required placeholder="Jordan Lee" className="h-10 bg-background" /></label>}
-          <label className="flex flex-col gap-2 text-xs font-medium">Email address<span className="relative"><Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><Input type="email" autoComplete="email" required placeholder="you@example.com" className="h-10 bg-background pl-9" /></span></label>
-          <label className="flex flex-col gap-2 text-xs font-medium">Password<span className="relative"><LockKeyhole className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><Input type={showPassword ? "text" : "password"} autoComplete={invited ? "new-password" : "current-password"} minLength={8} required placeholder={invited ? "Create a password" : "Enter your password"} className="h-10 bg-background pl-9 pr-10" /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></span></label>
-          {!invited && <div className="-mt-1 flex justify-end"><button type="button" onClick={() => setComplete(true)} className="text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Forgot password?</button></div>}
-          <Button type="submit" className="mt-1 h-10 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">{invited ? "Create account" : "Sign in"}<ArrowRight data-icon="inline-end" /></Button>
+          <label className="flex flex-col gap-2 text-xs font-medium">Email address<span className="relative"><Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><Input name="email" type="email" autoComplete="email" required defaultValue={invited ? undefined : signInState.email} placeholder="you@example.com" className="h-10 bg-background pl-9" /></span></label>
+          <label className="flex flex-col gap-2 text-xs font-medium">Password<span className="relative"><LockKeyhole className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><Input name="password" type={showPassword ? "text" : "password"} autoComplete={invited ? "new-password" : "current-password"} minLength={invited ? 8 : undefined} required placeholder={invited ? "Create a password" : "Enter your password"} className="h-10 bg-background pl-9 pr-10" /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></span></label>
+          {!invited && signInState.error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{signInState.error}</p>}
+          <Button type="submit" disabled={!invited && signingIn} className="mt-1 h-10 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">{invited ? "Create account" : signingIn ? "Signing in…" : "Sign in"}<ArrowRight data-icon="inline-end" /></Button>
           <p className="mt-1 text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">By continuing, you agree to our <a href="#terms" className="font-medium text-slate-700 underline underline-offset-2 dark:text-slate-300">Terms</a> and <a href="#privacy" className="font-medium text-slate-700 underline underline-offset-2 dark:text-slate-300">Privacy Policy</a>.</p>
         </form>}
-        {!complete && <div className="mt-7 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-500 dark:border-slate-800">{invited ? <>Already have an account? <Link href="/login" className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Sign in</Link></> : <>Don&apos;t have an account? <Link href="/invite/jordan-w6p2" className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Use an invite link</Link></>}</div>}
-        <p className="mt-7 text-center text-[10px] text-slate-400">A demo of Link Vault — a prototype, not a live account service.</p>
+        {!complete && <div className="mt-7 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-500 dark:border-slate-800">{invited ? <>Already have an account? <Link href="/login" className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Sign in</Link></> : <>Don&apos;t have an account? Link Vault is invite-only. Ask a friend for an invite link.</>}</div>}
+        {invited && <p className="mt-7 text-center text-[10px] text-slate-400">A demo of Link Vault — a prototype, not a live account service.</p>}
       </section>
     </div>
   </main>

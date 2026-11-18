@@ -37,7 +37,8 @@ Prerequisite (owner already did): Supabase project created, open signup disabled
 - [x] Verify the connection with a minimal check and explain what it proves
   - Note: `npm run check:supabase` calls Auth's settings endpoint with the publishable key. Result: connected, email sign-in on, open signup disabled. It proves the URL and key are valid and signup is closed; it does not touch the database.
 - [ ] Migration 1: `profiles` table with RLS; a database trigger or server step that creates a profile for each new user. Show the SQL to the owner before applying. Make sure the owner's existing user gets a profile row
-- [ ] Real login page (email and password) using Supabase Auth; logout; error states; remove the demo-only text
+- [x] Real login page (email and password) using Supabase Auth; logout; error states; remove the demo-only text
+  - Note: sign-in and sign-out are server actions in `app/login/actions.ts`, input validated with zod. "Sign out" is in Settings, Account card. The fake "Forgot password?" button is hidden until the owner decides (task below). The invite screen stays the v0 mock until Milestone 7.
 - [ ] Middleware route guard: signed-out users go to `/login`; signed-in users on `/login` go to `/`
 - [ ] Replace the hardcoded "Jordan Lee" in the sidebar, header, Profile and Settings with the signed-in user's profile (name, email)
 - [ ] Settings: timezone field saved to `profiles.timezone`
