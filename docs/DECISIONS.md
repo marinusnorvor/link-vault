@@ -40,3 +40,7 @@ Settled decisions. Do not reopen without asking the owner. Add new decisions at 
 | 34 | Authors are entered separated by semicolons (APA names contain commas). 2026-11-18. | "Smith, J.; Doe, A." splits unambiguously. |
 | 35 | Item edits send the whole item (`updateItem`); tags are replaced atomically by the `set_item_tags` database function, which runs as the user so RLS applies. 2026-11-18. | One validated write path; no partial tag states. |
 | 36 | Reminder fields are hidden until Milestone 6 instead of showing controls that do nothing. 2026-11-18. | No fake behavior in real code paths. |
+| 37 | The metadata fetcher only connects to ports 80 and 443, and refuses a hostname if ANY of its DNS answers is internal. 2026-11-18. | Smaller attack surface; a mixed DNS answer cannot reach internal services. |
+| 38 | `/api/*` routes are not redirected by the route guard; each checks the user and answers 401 JSON. 2026-11-18. | An API returning an HTML login page breaks clients (the web app and later the extension). |
+| 39 | Crossref lookups send no contact email (no "polite pool"). 2026-11-18. | Do not share the user's details with outside services. |
+| 40 | APA author names: "Family, Given" and "Given Family" become "Family, I."; names with group words (Organization, University, Lab, ...) or of one or more than four words are kept as written. 2026-11-18. | Group authors must not be turned into initials; the heuristic covers common cases and the field stays editable. |

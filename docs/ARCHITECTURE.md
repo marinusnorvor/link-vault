@@ -82,6 +82,12 @@ A saved link or note.
 - RLS: owner only. `item_tags` policies check ownership through the parent item, and inserts also require the tag to belong to the user.
 - `set_item_tags(item_id, names[])`: replaces an item's tags in one transaction (trims, ignores blanks and case duplicates, at most 20). It runs as the calling user (`security invoker`), so RLS still applies.
 
+### rate_limits (Milestone 3, decision 30)
+- `owner_id` references profiles on delete cascade, `bucket` (`metadata` or `user_lookup`), `window_start`, `hits`; unique (`owner_id`, `bucket`, `window_start`)
+- RLS: a user can select only their own counters. No insert, update or delete for users.
+- `consume_rate_limit(bucket, limit, window_seconds)` (security definer, uses `auth.uid()`): counts one request in a fixed window and returns whether the user is still within the limit. Rejects unknown buckets and unreasonable limits; removes the user's counters older than a day.
+- Limits in use: `/api/metadata` 30 per minute.
+
 ### reminders (Milestone 6)
 - `item_id` uuid unique references items on delete cascade
 - `owner_id` uuid
@@ -141,7 +147,7 @@ A saved link or note.
 2. A signed-in user creates an invite in Settings. The server generates a random token, stores its hash with an expiry (7 days), and returns the link `/invite/<token>` once.
 3. The invitee opens `/invite/<token>`. The server hashes the token, checks it is `unused` and not expired, and shows the signup form.
 4. On submit, server code atomically claims the invite (`update … where status = 'unused' and expires_at > now() returning`), creates the user with the admin API (email confirmed), creates the profile row, and signs them in. If any step fails after claiming, release or revoke the claim safely.
-5. Login uses email and password through Supabase Auth. A route guard redirects signed-out visitors to `/login`. In Next.js 16 middleware is called proxy: `proxy.ts` at the root, with the session helper in `lib/supabase/proxy.ts`. Public paths are `/login` and `/invite/*` only; `/extension-preview` also requires sign-in. Server code checks the user with `getClaims()`, which verifies the token.
+5. Login uses email and password through Supabase Auth. A route guard redirects signed-out visitors to `/login` (API routes under `/api/*` are not redirected; they answer 401 themselves). In Next.js 16 middleware is called proxy: `proxy.ts` at the root, with the session helper in `lib/supabase/proxy.ts`. Public paths are `/login` and `/invite/*` only; `/extension-preview` also requires sign-in. Server code checks the user with `getClaims()`, which verifies the token.
 
 ### Saving a link and metadata
 1. User pastes a URL (web) or clicks save (extension).
@@ -151,10 +157,10 @@ A saved link or note.
 
 ### Metadata fetcher (security: SSRF protection is mandatory)
 The server fetches arbitrary URLs supplied by users, so it must:
-- Require a signed-in user and rate-limit per user.
-- Accept only `http` and `https`, with a reasonable URL length.
-- Resolve the hostname and refuse any address that is private, loopback, link-local, or otherwise internal (IPv4 and IPv6, including `169.254.x.x`, `10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `::1`, `fc00::/7`). Check again after every redirect.
-- Limit redirects (maximum 5), total time (about 5 seconds), and response size (about 2 MB). Read only HTML content types.
+- Require a signed-in user and rate-limit per user (`POST /api/metadata`, JSON only, 30 per minute).
+- Accept only `http` and `https`, URLs up to 2048 characters, and only ports 80 and 443.
+- Resolve the hostname and refuse any address that is private, loopback, link-local, or otherwise internal (IPv4 and IPv6, including `169.254.x.x`, `10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `::1`, `fc00::/7`). Refuse if any DNS answer is internal, then connect to the checked address itself (the answer is pinned through the request's `lookup` option, so DNS rebinding cannot swap it). Check again after every redirect. Blocklist: `lib/metadata/address.ts`; fetcher: `lib/metadata/safe-fetch.ts`.
+- Limit redirects (maximum 5), total time (5 seconds, including DNS), and response size (2 MB, counted after decompression). Read only HTML content types.
 - Send a clear user agent. Never forward cookies or the user's credentials.
 - Parse with cheerio, in this priority: `citation_*` meta tags, JSON-LD (`Article`, `Book`, `ScholarlyArticle`), Open Graph, Twitter cards, Dublin Core, then `<title>` and `<meta name="description">`. Make relative image URLs absolute.
 - If a DOI is found, optionally look it up on the public Crossref API to fill authors, date, journal and title. Treat failures as non-fatal.
@@ -194,7 +200,7 @@ lib/
   url/                       URL normalization for duplicate detection
   csv.ts                     CSV cells with formula-injection protection
   supabase/                  browser client, server client, proxy (middleware) session helper, admin client (server only)
-  metadata/                  fetcher, parsers, SSRF guard
+  metadata/                  SSRF guard (address.ts), fetcher (safe-fetch.ts), parsers (parse.ts), Crossref
   citation/                  APA formatter
   types.ts                   types matching the database
 supabase/

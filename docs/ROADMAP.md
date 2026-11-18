@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 3**
+**Current milestone: 4**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -84,13 +84,19 @@ Done when: owner can save, find, edit and delete real links; data survives refre
 
 Goal: paste a link and see it fill itself in.
 
-- [ ] `lib/metadata/`: SSRF guard with unit tests (private IPs, redirects to private IPs, non-http schemes, huge responses, timeouts)
-- [ ] Parsers: citation meta tags, JSON-LD, Open Graph, Twitter, Dublin Core, fallbacks; unit tests with saved HTML samples
-- [ ] `POST /api/metadata`: requires login, validates input with zod, rate-limited
-- [ ] Optional DOI lookup via Crossref, non-fatal on failure
-- [ ] Add-link dialog: paste URL, loading state, auto-fill, all fields editable, "Auto-filled from page" note; replace the fake `guessDetails()`
-- [ ] Citation fields for Article, Book, Paper; APA formatter in `lib/citation/` with unit tests; Copy citation button
-- [ ] Item detail shows the formatted citation
+- [x] `lib/metadata/`: SSRF guard with unit tests (private IPs, redirects to private IPs, non-http schemes, huge responses, timeouts)
+  - Note: `address.ts` (blocklist) and `safe-fetch.ts` (DNS answer pinned to the connection, every hop re-checked, ports 80/443 only, gzip bombs counted after decompression). 31 tests, most against a real local HTTP server; also checked by hand against live HTTPS sites.
+- [x] Parsers: citation meta tags, JSON-LD, Open Graph, Twitter, Dublin Core, fallbacks; unit tests with saved HTML samples
+  - Note: Samples in `lib/metadata/fixtures/` are hand-written (journal article, news article, book, plain page, Dublin Core, hostile page). Also suggests the item type.
+- [x] `POST /api/metadata`: requires login, validates input with zod, rate-limited
+  - Note: 30 lookups per minute per user via the new `rate_limits` table and `consume_rate_limit()` (decision 30, RLS-tested). Accepts JSON only. The route guard no longer redirects `/api/*`; API routes answer 401 themselves.
+- [x] Optional DOI lookup via Crossref, non-fatal on failure
+  - Note: Fills only fields the page lacked. No contact email is sent to Crossref.
+- [x] Add-link dialog: paste URL, loading state, auto-fill, all fields editable, "Auto-filled from page" note; replace the fake `guessDetails()`
+  - Note: Fills only empty fields the user has not typed in; the type is set from the page unless the user picked one.
+- [x] Citation fields for Article, Book, Paper; APA formatter in `lib/citation/` with unit tests; Copy citation button
+- [x] Item detail shows the formatted citation
+  - Note: Italics where APA uses them; a note lists missing fields.
 
 Done when: pasting typical article, paper (with DOI), book and plain pages fills sensible fields; hostile URLs are refused; tests pass.
 
