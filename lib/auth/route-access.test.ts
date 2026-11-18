@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest"
+import { isPublicPath, redirectFor } from "./route-access"
+
+describe("isPublicPath", () => {
+  it("treats only /login and invite links as public", () => {
+    expect(isPublicPath("/login")).toBe(true)
+    expect(isPublicPath("/invite/abc123")).toBe(true)
+    expect(isPublicPath("/")).toBe(false)
+    expect(isPublicPath("/extension-preview")).toBe(false)
+    expect(isPublicPath("/login-other")).toBe(false)
+    expect(isPublicPath("/invite")).toBe(false)
+  })
+})
+
+describe("redirectFor", () => {
+  it("sends signed-out visitors on private pages to /login", () => {
+    expect(redirectFor("/", false)).toBe("/login")
+    expect(redirectFor("/extension-preview", false)).toBe("/login")
+  })
+
+  it("lets signed-out visitors open public pages", () => {
+    expect(redirectFor("/login", false)).toBeNull()
+    expect(redirectFor("/invite/abc123", false)).toBeNull()
+  })
+
+  it("sends signed-in users away from /login", () => {
+    expect(redirectFor("/login", true)).toBe("/")
+  })
+
+  it("lets signed-in users open private pages", () => {
+    expect(redirectFor("/", true)).toBeNull()
+  })
+})
