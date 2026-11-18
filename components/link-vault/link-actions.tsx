@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { ArrowLeft, ArrowUpRight, Bell, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, FileText, Heart, Link2, MoreHorizontal, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, Bell, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, FileText, Heart, Link2, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import type { Citation, LinkType, Opportunity, OpportunityStatus, SavedLink, SharedRequest } from "@/lib/mock-data"
+import type { Citation, LinkType, Opportunity, SavedLink, SharedRequest } from "@/lib/mock-data"
 
 const linkTypes: LinkType[] = ["Opportunity", "Article", "Book", "Paper", "Tool", "Other"]
 const defaultCitation: Citation = { authors: "", publicationDate: "", publisher: "", doi: "" }
@@ -48,6 +48,9 @@ export function AddLinkDialog({ open, onOpenChange, onSave, onToast }: AddLinkDi
   const [autoFilled, setAutoFilled] = useState(false)
   const [error, setError] = useState("")
 
+  // Temporary: this effect drives the fake guessDetails() auto-fill and is removed in Milestone 3,
+  // when the real metadata fetch replaces it.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!open) return
     if (!url.trim()) { setLoading(false); setAutoFilled(false); return }
@@ -67,6 +70,7 @@ export function AddLinkDialog({ open, onOpenChange, onSave, onToast }: AddLinkDi
     }, 650)
     return () => window.clearTimeout(timer)
   }, [url, open])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const reset = () => { setUrl(""); setTitle(""); setSite(""); setDescription(""); setType("Article"); setTags(""); setNote(""); setReminder(""); setCitation(defaultCitation); setLoading(false); setAutoFilled(false); setError("") }
   const close = (value: boolean) => { if (!value) reset(); onOpenChange(value) }

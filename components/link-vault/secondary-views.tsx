@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowDownToLine, ArrowUpRight, Bell, Check, CheckCircle2, Copy, FileText, HelpCircle, Link2, Mail, Plus, Send, Settings2, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react"
+import { ArrowDownToLine, ArrowUpRight, Bell, Check, Copy, HelpCircle, Plus, Settings2, ShieldCheck, UserRound, Users, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"

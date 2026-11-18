@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Circle, Clock3, Columns3, FileText, List, Plus, Search, Trash2 } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Circle, Columns3, FileText, List, Plus, Search, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
