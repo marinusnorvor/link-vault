@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 0**
+**Current milestone: 1**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -36,7 +36,8 @@ Prerequisite (owner already did): Supabase project created, open signup disabled
   - Note: Next.js 16 renamed middleware to `proxy` (`proxy.ts`, same behavior), so the session helper is `lib/supabase/proxy.ts`. Identity on the server is checked with `getClaims()`, which verifies the token.
 - [x] Verify the connection with a minimal check and explain what it proves
   - Note: `npm run check:supabase` calls Auth's settings endpoint with the publishable key. Result: connected, email sign-in on, open signup disabled. It proves the URL and key are valid and signup is closed; it does not touch the database.
-- [ ] Migration 1: `profiles` table with RLS; a database trigger or server step that creates a profile for each new user. Show the SQL to the owner before applying. Make sure the owner's existing user gets a profile row
+- [x] Migration 1: `profiles` table with RLS; a database trigger or server step that creates a profile for each new user. Show the SQL to the owner before applying. Make sure the owner's existing user gets a profile row
+  - Note: applied with the Supabase CLI (`npx supabase db push --remote`; CLI 3.x targets the local stack without `--remote`). Beyond the plan: column grants stop users editing `email`/`id`, and a second trigger keeps `profiles.email` in sync with the login email. Owner's row confirmed by the backfill.
 - [x] Real login page (email and password) using Supabase Auth; logout; error states; remove the demo-only text
   - Note: sign-in and sign-out are server actions in `app/login/actions.ts`, input validated with zod. "Sign out" is in Settings, Account card. The fake "Forgot password?" button is hidden until the owner decides (task below). The invite screen stays the v0 mock until Milestone 7.
 - [x] Middleware route guard: signed-out users go to `/login`; signed-in users on `/login` go to `/`
