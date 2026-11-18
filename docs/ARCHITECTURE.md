@@ -113,8 +113,8 @@ A saved link or note.
 - RLS: owner only, and `application_id` must be one of the user's own applications.
 
 ### profile_entries (Milestone 8)
-- `owner_id`, `label` text, `body` text, `category` text nullable
-- RLS: owner only.
+- `owner_id`, `label` text (1-200), `body` text (1-20000), `category` text nullable (up to 50)
+- RLS: owner only; `owner_id` cannot be changed.
 
 ### invites (Milestone 7)
 - `created_by` uuid references profiles
@@ -196,12 +196,12 @@ A pure function that turns citation fields into an APA-style string by type (art
 - Source in `extension/`, built with `npm run ext:build` into `extension/dist` (git-ignored). Load instructions: `extension/README.md`.
 
 ### CSV export
-- A server route that streams all of the signed-in user's items (with tags, application status, deadline, reminder). Escape fields to avoid CSV formula injection (prefix cells beginning with `=`, `+`, `-`, `@` with a quote).
+- `GET /api/export` streams all of the signed-in user's items (with tags, citation fields, application status, deadline and reminder, dates in the user's timezone), read as the user. Every cell is quoted; cells beginning with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'` (`lib/csv.ts`). The file starts with a UTF-8 byte order mark so Excel reads it correctly.
 
 ## Project structure target
 
 ```
-app/                         routes (/, /login, /forgot-password, /reset-password, /invite/[code], /api/metadata, /api/extension/…, /api/cron/reminders)
+app/                         routes (/, /login, /forgot-password, /reset-password, /invite/[code], /api/metadata, /api/extension/…, /api/cron/reminders, /api/export)
 components/                  UI (v0 components, split by feature as needed)
 lib/
   database.types.ts          generated from the database (npm run db:types)

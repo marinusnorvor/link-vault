@@ -190,13 +190,20 @@ Done when: the owner invites a friend, the friend signs up, and a link is shared
 
 ## Milestone 8: Profile answers, export and polish
 
-- [ ] Migration 6: `profile_entries` with RLS
-- [ ] Profile & answers: add, edit, delete, copy
-- [ ] CSV export route with formula-injection protection
-- [ ] Remove all remaining mock data, demo banners and leftover fake text
-- [ ] Accessibility and responsive pass (keyboard use, focus states, phone width)
+- [x] Migration 6: `profile_entries` with RLS
+  - Note: `20261118180000_profile_entries.sql` (seventh migration file). 5 RLS tests.
+- [x] Profile & answers: add, edit, delete, copy
+  - Note: Delete asks for confirmation. Categories: Bio, Education, Essay answers, Other.
+- [x] CSV export route with formula-injection protection
+  - Note: `GET /api/export`, streamed, read as the user; includes tags, citation fields, application status, deadline and reminder in the user's timezone. Cells starting with = + - @, tab or carriage return get a leading quote (`lib/csv.ts`, `lib/export.ts`).
+- [x] Remove all remaining mock data, demo banners and leftover fake text
+  - Note: Deleted `lib/mock-data.ts`, the v0 popup component and `/extension-preview` (decision 57). Sidebar invite link and account button go to Settings; the header's unread dot and Ctrl/Cmd+K hint now match real behavior.
+- [x] Accessibility and responsive pass (keyboard use, focus states, phone width)
+  - Note: Code review without a browser: phone-width search row (search was hidden on phones), skip link, reduced-motion support; icon buttons have labels, form fields have labels, dialogs trap focus. The owner should still try it on a phone.
 - [ ] Production deploy on Vercel; set environment variables; configure Supabase auth URLs for the production domain
-- [ ] README with setup, deploy and extension install instructions
+  - Note: Everything up to deployment is done; the exact steps are in README section 6. Waiting for the owner.
+- [x] README with setup, deploy and extension install instructions
+  - Note: `README.md` and `extension/README.md`.
 
 Done when: no mock data remains, the app is deployed, and the owner is using it daily.
 
