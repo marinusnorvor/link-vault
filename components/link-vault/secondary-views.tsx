@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react"
-import { ArrowDownToLine, Bell, Plus, Settings2, ShieldCheck, UserRound } from "lucide-react"
+import { ArrowDownToLine, Bell, Copy, Plus, Settings2, ShieldCheck, Trash2, UserRound } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,9 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import type { ProfileAnswer } from "@/lib/mock-data"
+import type { ProfileEntryInput } from "@/lib/profile-entries"
 import { InvitesCard } from "@/components/link-vault/invites-card"
-import type { InviteSummary } from "@/lib/types"
+import { PROFILE_CATEGORIES, type InviteSummary, type ProfileEntry } from "@/lib/types"
 import { signOut } from "@/app/login/actions"
 import type { CurrentProfile } from "@/lib/profile-display"
 import { timeZoneOptions } from "@/lib/timezone"
@@ -23,34 +23,42 @@ function SectionHeading({ eyebrow, title, description, trailing }: { eyebrow: st
   return <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 text-xs font-medium text-indigo-600 dark:text-indigo-300">{eyebrow}</div><h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[34px]">{title}</h1><p className="mt-2 text-sm text-muted-foreground">{description}</p></div>{trailing}</div>
 }
 
-function AnswerEditor({ open, onOpenChange, initialAnswer, onSave }: { open: boolean; onOpenChange: (open: boolean) => void; initialAnswer?: ProfileAnswer; onSave: (answer: Omit<ProfileAnswer, "id">, id?: string) => void }) {
+function AnswerEditor({ open, onOpenChange, initialAnswer, onSave }: { open: boolean; onOpenChange: (open: boolean) => void; initialAnswer?: ProfileEntry; onSave: (input: ProfileEntryInput, id: string | null) => Promise<string | null> }) {
   const [label, setLabel] = useState(initialAnswer?.label ?? "")
   const [category, setCategory] = useState(initialAnswer?.category ?? "Bio")
-  const [text, setText] = useState(initialAnswer?.text ?? "")
+  const [text, setText] = useState(initialAnswer?.body ?? "")
   const [error, setError] = useState("")
+  const [pending, startTransition] = useTransition()
   const close = (value: boolean) => { if (!value) setError(""); onOpenChange(value) }
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!label.trim() || !text.trim()) { setError("Add a title and your response before saving."); return }
-    onSave({ label: label.trim(), category, text: text.trim() }, initialAnswer?.id)
-    close(false)
+    startTransition(async () => {
+      const failure = await onSave({ label, body: text, category }, initialAnswer?.id ?? null)
+      if (failure) setError(failure)
+      else close(false)
+    })
   }
-  return <Dialog open={open} onOpenChange={close}><DialogContent className="sm:max-w-[520px]"><form onSubmit={submit} className="flex flex-col gap-4"><DialogHeader><DialogTitle>{initialAnswer ? "Edit profile answer" : "Add a profile answer"}</DialogTitle><DialogDescription>Keep reusable details here for applications, introductions, and bios.</DialogDescription></DialogHeader><label className="flex flex-col gap-2 text-xs font-medium">Answer title<Input autoFocus value={label} onChange={(event) => setLabel(event.target.value)} placeholder="e.g. Research interests" /></label><label className="flex flex-col gap-2 text-xs font-medium">Category<select value={category} onChange={(event) => setCategory(event.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus:border-indigo-400"><option>Bio</option><option>Education</option><option>Essay answers</option><option>Other</option></select></label><label className="flex flex-col gap-2 text-xs font-medium">Your answer<Textarea value={text} onChange={(event) => setText(event.target.value)} rows={5} placeholder="Write an answer you might want to reuse..." className="resize-y" /></label>{error && <p role="alert" className="text-xs text-rose-600">{error}</p>}<DialogFooter className="mt-1"><Button type="button" variant="outline" onClick={() => close(false)}>Cancel</Button><Button type="submit" className="bg-indigo-600 text-white hover:bg-indigo-700">Save answer</Button></DialogFooter></form></DialogContent></Dialog>
+  return <Dialog open={open} onOpenChange={close}><DialogContent className="sm:max-w-[520px]"><form onSubmit={submit} className="flex flex-col gap-4"><DialogHeader><DialogTitle>{initialAnswer ? "Edit profile answer" : "Add a profile answer"}</DialogTitle><DialogDescription>Keep reusable details here for applications, introductions, and bios.</DialogDescription></DialogHeader><label className="flex flex-col gap-2 text-xs font-medium">Answer title<Input autoFocus value={label} onChange={(event) => setLabel(event.target.value)} maxLength={200} placeholder="e.g. Research interests" /></label><label className="flex flex-col gap-2 text-xs font-medium">Category<select value={category} onChange={(event) => setCategory(event.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus:border-indigo-400">{PROFILE_CATEGORIES.map((option) => <option key={option}>{option}</option>)}{category && !(PROFILE_CATEGORIES as readonly string[]).includes(category) && <option>{category}</option>}</select></label><label className="flex flex-col gap-2 text-xs font-medium">Your answer<Textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={20000} rows={6} placeholder="Write an answer you might want to reuse..." className="resize-y" /></label>{error && <p role="alert" className="text-xs text-rose-600">{error}</p>}<DialogFooter className="mt-1"><Button type="button" variant="outline" onClick={() => close(false)}>Cancel</Button><Button type="submit" disabled={pending} className="bg-indigo-600 text-white hover:bg-indigo-700">{pending ? "Saving…" : "Save answer"}</Button></DialogFooter></form></DialogContent></Dialog>
 }
 
-export function ProfileAnswersView({ profile, answers, onSaveAnswer, onEditProfile }: { profile: CurrentProfile; onEditProfile: () => void; answers: ProfileAnswer[]; onSaveAnswer: (answer: Omit<ProfileAnswer, "id">, id?: string) => void }) {
+export function ProfileAnswersView({ profile, answers, onSaveAnswer, onDeleteAnswer, onCopy, onEditProfile }: { profile: CurrentProfile; onEditProfile: () => void; answers: ProfileEntry[]; onSaveAnswer: (input: ProfileEntryInput, id: string | null) => Promise<string | null>; onDeleteAnswer: (id: string) => Promise<boolean>; onCopy: (value: string) => void }) {
   const [editorOpen, setEditorOpen] = useState(false)
-  const [editing, setEditing] = useState<ProfileAnswer>()
-  const startEdit = (answer?: ProfileAnswer) => { setEditing(answer); setEditorOpen(true) }
+  const [editing, setEditing] = useState<ProfileEntry>()
+  const [deleting, setDeleting] = useState<ProfileEntry>()
+  const [pending, startTransition] = useTransition()
+  const startEdit = (answer?: ProfileEntry) => { setEditing(answer); setEditorOpen(true) }
+  const confirmDelete = () => startTransition(async () => { if (deleting && await onDeleteAnswer(deleting.id)) setDeleting(undefined) })
   return <div className="mx-auto w-full max-w-[1440px] px-5 pb-10 pt-8 sm:px-8 lg:px-10">
     <SectionHeading eyebrow="YOUR WORDS, READY WHEN YOU ARE" title="Profile & answers" description="A small collection of the details you reach for most." trailing={<span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-xs text-muted-foreground"><span className="size-2 rounded-full bg-emerald-500" />Only visible to you</span>} />
     <div className="grid gap-7 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section><div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Saved profile answers</h2><p className="mt-1 text-xs text-muted-foreground">Reusable snippets for your next application.</p></div><Button type="button" size="sm" onClick={() => startEdit()} className="rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Plus data-icon="inline-start" />Add answer</Button></div><div className="flex flex-col gap-3">{answers.map((answer) => <Card key={answer.id} className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="flex-row items-start justify-between gap-3 pb-2"><div className="min-w-0"><Badge variant="secondary" className="mb-2 rounded-md bg-indigo-50 text-[10px] font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200">{answer.category}</Badge><CardTitle className="text-sm">{answer.label}</CardTitle></div><Button type="button" size="sm" variant="outline" onClick={() => startEdit(answer)} className="shrink-0 rounded-lg">Edit</Button></CardHeader><CardContent><p className="text-sm leading-relaxed text-muted-foreground">{answer.text}</p></CardContent></Card>)}{answers.length === 0 && <div className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">No saved answers yet. Add one you often find yourself writing.</div>}</div></section>
+      <section><div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Saved profile answers</h2><p className="mt-1 text-xs text-muted-foreground">Reusable snippets for your next application. Copy one when you need it.</p></div><Button type="button" size="sm" onClick={() => startEdit()} className="rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Plus data-icon="inline-start" />Add answer</Button></div><div className="flex flex-col gap-3">{answers.map((answer) => <Card key={answer.id} className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="flex-row items-start justify-between gap-3 pb-2"><div className="min-w-0">{answer.category && <Badge variant="secondary" className="mb-2 rounded-md bg-indigo-50 text-[10px] font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200">{answer.category}</Badge>}<CardTitle className="text-sm">{answer.label}</CardTitle></div><div className="flex shrink-0 items-center gap-1"><Button type="button" size="sm" variant="outline" onClick={() => onCopy(answer.body)} className="rounded-lg"><Copy data-icon="inline-start" />Copy</Button><Button type="button" size="sm" variant="ghost" onClick={() => startEdit(answer)} className="rounded-lg">Edit</Button><Button type="button" size="icon-sm" variant="ghost" aria-label={`Delete ${answer.label}`} onClick={() => setDeleting(answer)} className="text-muted-foreground hover:text-rose-600"><Trash2 /></Button></div></CardHeader><CardContent><p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{answer.body}</p></CardContent></Card>)}{answers.length === 0 && <div className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">No saved answers yet. Add one you often find yourself writing.</div>}</div></section>
       <aside className="flex flex-col gap-5">
-        <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="mb-1 flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><UserRound className="size-4" /></div><CardTitle className="text-base">Your profile</CardTitle><CardDescription>A little context about you.</CardDescription></CardHeader><CardContent className="flex flex-col gap-4"><div><p className="text-xs text-muted-foreground">Name</p><p className="mt-1 text-sm font-medium">{profile.displayName?.trim() || "Not set"}</p></div><div><p className="text-xs text-muted-foreground">Email</p><p className="mt-1 text-sm font-medium">{profile.email}</p></div><div><p className="text-xs text-muted-foreground">Workspace</p><p className="mt-1 text-sm font-medium">Personal workspace</p></div><Button type="button" variant="outline" size="sm" onClick={onEditProfile} className="mt-1 rounded-lg">Edit profile</Button></CardContent></Card>
+        <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="mb-1 flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><UserRound className="size-4" /></div><CardTitle className="text-base">Your profile</CardTitle><CardDescription>A little context about you.</CardDescription></CardHeader><CardContent className="flex flex-col gap-4"><div><p className="text-xs text-muted-foreground">Name</p><p className="mt-1 text-sm font-medium">{profile.displayName?.trim() || "Not set"}</p></div><div><p className="text-xs text-muted-foreground">Email</p><p className="mt-1 text-sm font-medium">{profile.email}</p></div><Button type="button" variant="outline" size="sm" onClick={onEditProfile} className="mt-1 rounded-lg">Edit profile</Button></CardContent></Card>
       </aside>
     </div>
     <AnswerEditor key={editing?.id ?? "new"} open={editorOpen} onOpenChange={setEditorOpen} initialAnswer={editing} onSave={onSaveAnswer} />
+    <Dialog open={Boolean(deleting)} onOpenChange={(open) => { if (!open) setDeleting(undefined) }}><DialogContent className="sm:max-w-[420px]"><DialogHeader><DialogTitle>Delete this answer?</DialogTitle><DialogDescription>This permanently removes “{deleting?.label}”. This cannot be undone.</DialogDescription></DialogHeader><DialogFooter><Button type="button" variant="outline" onClick={() => setDeleting(undefined)}>Keep it</Button><Button type="button" variant="destructive" disabled={pending} onClick={confirmDelete}>{pending ? "Deleting…" : "Delete"}</Button></DialogFooter></DialogContent></Dialog>
   </div>
 }
 

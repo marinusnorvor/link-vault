@@ -162,3 +162,14 @@ export type Share = {
   person: { name: string; email: string | null }
   link: { url: string; title: string; description: string | null; imageUrl: string | null; siteName: string | null; type: ItemType; note: string | null }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Profile & answers (Milestone 8)
+// ---------------------------------------------------------------------------------------------
+export const PROFILE_CATEGORIES = ["Bio", "Education", "Essay answers", "Other"] as const
+
+export type ProfileEntry = { id: string; label: string; body: string; category: string | null; createdAt: string }
+
+export function profileEntryFromRow(row: Tables["profile_entries"]["Row"]): ProfileEntry {
+  return { id: row.id, label: row.label, body: row.body, category: row.category, createdAt: row.created_at }
+}

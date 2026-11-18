@@ -6,13 +6,14 @@ import { Bell, CalendarDays, ChevronDown, Command, FileText, Library, Link2, Moo
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { initialAnswers, type ProfileAnswer } from "@/lib/mock-data"
+import { deleteProfileEntry, saveProfileEntry } from "@/app/profile/actions"
+import type { ProfileEntryInput } from "@/lib/profile-entries"
 import { acceptShare, declineShare } from "@/app/shares/actions"
 import { addChecklistEntry, removeChecklistEntry, setChecklistEntryDone, startApplication, updateApplication, type ApplicationResult } from "@/app/applications/actions"
 import { deleteItem, setFavorite, setNotApplying, setReminder, updateItem } from "@/app/items/actions"
 import { csvRows } from "@/lib/csv"
 import type { ItemInput } from "@/lib/items/schema"
-import { ITEM_TYPE_LABELS, isActiveStatus, type Application, type InviteSummary, type Item, type Share } from "@/lib/types"
+import { ITEM_TYPE_LABELS, isActiveStatus, type Application, type InviteSummary, type Item, type ProfileEntry, type Share } from "@/lib/types"
 import { normalizeUrl } from "@/lib/url/normalize"
 import { LibraryView } from "@/components/link-vault/library-view"
 import { ApplicationDetail, ApplicationsView, OpportunitiesView, StartDialog, type ApplicationEdit, type StartInput } from "@/components/link-vault/opportunities-view"
@@ -81,7 +82,7 @@ function Header({ profile, activeView, search, onSearch, onAdd, dark, onTheme, o
   </header>
 }
 
-export function LinkVaultApp({ profile, initialItems, initialApplications, initialShares, initialInvites, initialItemId }: { profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[]; initialShares: Share[]; initialInvites: InviteSummary[]; initialItemId?: string }) {
+export function LinkVaultApp({ profile, initialItems, initialApplications, initialShares, initialInvites, initialAnswers, initialItemId }: { profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[]; initialShares: Share[]; initialInvites: InviteSummary[]; initialAnswers: ProfileEntry[]; initialItemId?: string }) {
   const [activeView, setActiveView] = useState<View>("library")
   const [focusDisplayName, setFocusDisplayName] = useState(false)
   const clearDisplayNameFocus = useCallback(() => setFocusDisplayName(false), [])
@@ -90,7 +91,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
   // The item whose "Start application" dialog is open from the link detail page.
   const [startForItem, setStartForItem] = useState<Item>()
   const [shares, setShares] = useState<Share[]>(initialShares)
-  const [answers, setAnswers] = useState<ProfileAnswer[]>(initialAnswers)
+  const [answers, setAnswers] = useState<ProfileEntry[]>(initialAnswers)
   const [invites, setInvites] = useState<InviteSummary[]>(initialInvites)
   const [search, setSearch] = useState("")
   const [dark, setDark] = useState(false)
@@ -201,10 +202,22 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
     const match = links.find((item) => normalizeUrl(item.url) === target)
     if (match) { setSelectedApplicationId(undefined); setSelectedLinkId(match.id) }
   }
-  const saveAnswer = (answer: Omit<ProfileAnswer, "id">, id?: string) => {
-    setAnswers((current) => id ? current.map((item) => item.id === id ? { ...item, ...answer } : item) : [{ ...answer, id: `answer-${Date.now()}` }, ...current])
+  // Returns an error message, or null when saved.
+  const saveAnswer = async (input: ProfileEntryInput, id: string | null) => {
+    const result = await saveProfileEntry(id, input)
+    if (!result.ok) return result.error
+    setAnswers((current) => (id ? current.map((entry) => (entry.id === id ? result.entry : entry)) : [result.entry, ...current]))
     setToastMessage(id ? "Profile answer updated" : "Profile answer saved")
+    return null
   }
+  const deleteAnswer = async (id: string) => {
+    const result = await deleteProfileEntry(id)
+    if (!result.ok) { setToastMessage(result.error); return false }
+    setAnswers((current) => current.filter((entry) => entry.id !== id))
+    setToastMessage("Profile answer deleted")
+    return true
+  }
+
   const notifyCopy = async (value: string) => {
     try { await navigator.clipboard.writeText(value) } catch { /* Clipboard may be unavailable in an embedded preview. */ }
     setToastMessage("Copied to clipboard")
@@ -217,7 +230,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
     if (activeView === "opportunities") return <OpportunitiesView items={openOpportunities} onOpen={(item) => setSelectedLinkId(item.id)} onStart={startApplicationFor} onNotApplying={(itemId) => void markNotApplying(itemId, true)} />
     if (activeView === "applications") return <ApplicationsView applications={applications} items={links} timeZone={profile.timezone} onOpen={(application) => setSelectedApplicationId(application.id)} />
     if (activeView === "shared") return <SharedInboxView shares={shares} onAccept={acceptSharedLink} onDecline={declineSharedLink} onOpenUrl={openByUrl} />
-    if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} onSaveAnswer={saveAnswer} onEditProfile={() => { setFocusDisplayName(true); setActiveView("settings") }} />
+    if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} onSaveAnswer={saveAnswer} onDeleteAnswer={deleteAnswer} onCopy={(value) => void notifyCopy(value)} onEditProfile={() => { setFocusDisplayName(true); setActiveView("settings") }} />
     return <SettingsView profile={profile} invites={invites} onInvitesChange={setInvites} onCopy={(value) => void notifyCopy(value)} focusDisplayName={focusDisplayName} onDisplayNameFocused={clearDisplayNameFocus} dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
   }
 
