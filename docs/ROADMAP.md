@@ -11,7 +11,7 @@ Goal: a clean, committed starting point where `/` shows the real app.
 - [x] `git init` and first commit of the v0 export (before any change)
   - Note: committed as two commits (v0 export, then docs/). CLAUDE.md and `.claude/` are git-ignored by owner's choice.
 - [x] Install packages (`npm install`), confirm `npm run dev` works
-  - Note: removed pnpm files and `packageManager`. Kept the `cn` package: shadcn's class-name helper, imported by all `components/ui` files. `npm audit` reports 10 ReDoS advisories in build-tool glob libraries (minimatch, picomatch); not fixed with `--force` to avoid breaking upgrades.
+  - Note: removed pnpm files and `packageManager`. The `components/ui` files imported `cn` from the npm `cn` package; they now import it from `@/lib/utils` and the package was removed. `npm audit` reports 10 ReDoS advisories in build-tool glob libraries (minimatch, picomatch); not fixed with `--force` to avoid breaking upgrades.
 - [x] `.gitignore`: keep ignoring `.env*` but allow `.env.example` (`!.env.example`)
 - [x] Create `.env.example` with the variable names from ARCHITECTURE.md (no values). Confirm `.env.local` exists and is ignored
   - Note: `.env.local` did not exist; created as an empty copy of `.env.example` for the owner to fill in.
