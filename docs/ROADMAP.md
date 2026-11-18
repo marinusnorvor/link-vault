@@ -58,7 +58,8 @@ Done when: owner can log in and out with the real account; visiting any page sig
 
 Goal: replace the WhatsApp habit. Add, view, edit and delete links for real.
 
-- [ ] Migration 2: `items`, `tags`, `item_tags` with enums, constraints and RLS. Show the SQL first
+- [x] Migration 2: `items`, `tags`, `item_tags` with enums, constraints and RLS. Show the SQL first
+  - Note: `20261118130000_items_tags.sql`, applied 2026-11-18. Beyond the doc: users cannot insert `source = 'shared'` or set `shared_from` (server code does that in Milestone 7), cannot change `owner_id`/`source`/`shared_from` on update, links must be http(s), and a `set_item_tags` function (runs as the user, so RLS applies) replaces an item's tags in one transaction. DB types are generated into `lib/database.types.ts` (`npm run db:types`).
 - [ ] Types matching the database in `lib/types.ts`; adapt UI components to them
 - [ ] Library list from the database (grid and list views), with loading, empty and error states
 - [ ] Add link (manual): URL, title, description, image URL, type, organization, note, tags, favorite. Duplicate check on normalized URL, with a friendly "already saved" response
@@ -67,7 +68,8 @@ Goal: replace the WhatsApp habit. Add, view, edit and delete links for real.
 - [ ] Search and filters (type, tag, favorites), and sorting. Server-side or client-side is fine at this size; keep it simple
 - [ ] Image fallback placeholder everywhere an image is shown (library cards, detail page, popup preview)
 - [ ] Remove mock data for links; keep mock data for later milestones' screens only until they are built
-- [ ] RLS tests for `items`, `tags`, `item_tags`
+- [x] RLS tests for `items`, `tags`, `item_tags`
+  - Note: `supabase/tests/items.rls.test.ts`, 19 tests, passing.
 
 Done when: owner can save, find, edit and delete real links; data survives refresh; RLS tests pass; the owner has used it for a day.
 

@@ -10,7 +10,8 @@
     "test": "vitest run --exclude \"**/*.rls.test.ts\"",
     "test:rls": "vitest run --no-file-parallelism rls.test",
     "test:rls:cleanup": "node scripts/rls-cleanup.mjs",
-    "check:supabase": "node scripts/check-supabase.mjs"
+    "check:supabase": "node scripts/check-supabase.mjs",
+    "db:types": "supabase gen types typescript --remote --schema public > lib/database.types.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
