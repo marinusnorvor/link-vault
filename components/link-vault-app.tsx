@@ -11,9 +11,8 @@ import type { ProfileEntryInput } from "@/lib/profile-entries"
 import { acceptShare, declineShare } from "@/app/shares/actions"
 import { addChecklistEntry, removeChecklistEntry, setChecklistEntryDone, startApplication, updateApplication, type ApplicationResult } from "@/app/applications/actions"
 import { deleteItem, setFavorite, setNotApplying, setReminder, updateItem } from "@/app/items/actions"
-import { csvRows } from "@/lib/csv"
 import type { ItemInput } from "@/lib/items/schema"
-import { ITEM_TYPE_LABELS, isActiveStatus, type Application, type InviteSummary, type Item, type ProfileEntry, type Share } from "@/lib/types"
+import { isActiveStatus, type Application, type InviteSummary, type Item, type ProfileEntry, type Share } from "@/lib/types"
 import { normalizeUrl } from "@/lib/url/normalize"
 import { LibraryView } from "@/components/link-vault/library-view"
 import { ApplicationDetail, ApplicationsView, OpportunitiesView, StartDialog, type ApplicationEdit, type StartInput } from "@/components/link-vault/opportunities-view"
@@ -33,18 +32,6 @@ const applicationNavigation: NavItem[] = [
   { id: "opportunities", label: "Opportunities", icon: CalendarDays },
   { id: "applications", label: "My applications", icon: FileText },
 ]
-
-// Client-side export of the loaded library, with formula-injection protection (lib/csv.ts).
-function exportCsv(items: Item[]) {
-  const rows = csvRows([["Title", "URL", "Type", "Organization", "Tags", "Description", "Note", "Favorite", "Saved date"], ...items.map((item) => [item.title, item.url, ITEM_TYPE_LABELS[item.type], item.organization, item.tags.join("; "), item.description, item.note, item.favorite ? "yes" : "no", item.createdAt])])
-  const file = new Blob([rows], { type: "text/csv;charset=utf-8" })
-  const url = URL.createObjectURL(file)
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = "link-vault-library.csv"
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
 
 function Sidebar({ profile, activeView, onNavigate, pendingShares, reviewCount, opportunityCount, activeApplicationCount }: { profile: CurrentProfile; activeView: View; onNavigate: (view: View) => void; pendingShares: number; reviewCount: number; opportunityCount: number; activeApplicationCount: number }) {
   return <aside className="hidden w-[246px] shrink-0 flex-col border-r border-border/70 bg-card/60 px-4 py-5 md:flex">
@@ -231,7 +218,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
     if (activeView === "applications") return <ApplicationsView applications={applications} items={links} timeZone={profile.timezone} onOpen={(application) => setSelectedApplicationId(application.id)} />
     if (activeView === "shared") return <SharedInboxView shares={shares} onAccept={acceptSharedLink} onDecline={declineSharedLink} onOpenUrl={openByUrl} />
     if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} onSaveAnswer={saveAnswer} onDeleteAnswer={deleteAnswer} onCopy={(value) => void notifyCopy(value)} onEditProfile={() => { setFocusDisplayName(true); setActiveView("settings") }} />
-    return <SettingsView profile={profile} invites={invites} onInvitesChange={setInvites} onCopy={(value) => void notifyCopy(value)} focusDisplayName={focusDisplayName} onDisplayNameFocused={clearDisplayNameFocus} dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
+    return <SettingsView profile={profile} invites={invites} onInvitesChange={setInvites} onCopy={(value) => void notifyCopy(value)} focusDisplayName={focusDisplayName} onDisplayNameFocused={clearDisplayNameFocus} dark={dark} onThemeChange={setDark} />
   }
 
   return <div className="flex min-h-screen bg-background text-foreground">
