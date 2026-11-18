@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Link Vault Extension — Save links as you browse',
-  description: 'A calm, minimal browser extension popup for saving, tagging, and revisiting your favorite links.',
+  title: 'Link Vault',
+  description: 'Save links you find while browsing, with previews, review reminders, an applications tracker, and sharing with friends.',
   generator: 'v0.app',
   icons: {
     icon: [

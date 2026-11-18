@@ -17,7 +17,7 @@ Goal: a clean, committed starting point where `/` shows the real app.
   - Note: `.env.local` did not exist; created as an empty copy of `.env.example` for the owner to fill in.
 - [x] Turn off `ignoreBuildErrors` in `next.config.mjs`; run type-check and lint; fix or list the errors found (tell the owner the count and nature before fixing a large number)
   - Note: type-check had 0 errors. Added ESLint (eslint-config-next, default rules) and an `npm run lint` script. Lint found 27 problems; the 3 errors and 13 unused imports were fixed with the owner's OK. 11 warnings remain on purpose (10 `<img>`, 1 `useMemo` deps). `npm run build` passes. Also set `agentRules: false` so `next dev` no longer writes AGENTS.md.
-- [ ] Fix the root layout title and description (still says "Link Vault Extension")
+- [x] Fix the root layout title and description (still says "Link Vault Extension")
 - [ ] Route `/` to the main app (`LinkVaultApp`); move the popup to `/extension-preview`
 - [ ] Add Vitest and a `npm test` script with one trivial passing test
 - [ ] Fill in the Commands section in `CLAUDE.md` with confirmed commands
