@@ -13,7 +13,8 @@
     "check:supabase": "node scripts/check-supabase.mjs",
     "db:types": "supabase gen types typescript --remote --schema public > lib/database.types.ts",
     "ext:build": "vite build --config extension/vite.config.mts",
-    "ext:watch": "vite build --watch --config extension/vite.config.mts"
+    "ext:watch": "vite build --watch --config extension/vite.config.mts",
+    "reminders:run": "node scripts/run-reminders.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
