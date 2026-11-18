@@ -26,7 +26,7 @@ Chrome/Edge extension  ──────┘            │                     
 | Hosting | Vercel (app), Supabase (data) |
 | Metadata parsing | cheerio (server side) |
 | Tests | Vitest for logic, SQL tests for RLS isolation |
-| Extension | TypeScript + React, Manifest V3, built with WXT or Vite (decide in Milestone 5) |
+| Extension | TypeScript + React, Manifest V3, built with Vite from `extension/` using the root project's dependencies |
 
 ## Environment variables
 
@@ -181,10 +181,11 @@ A pure function that turns citation fields into an APA-style string by type (art
 - If the email has no account, the UI offers to create an invite link instead.
 
 ### Extension
-- Manifest V3. Minimal permissions: `activeTab`, `scripting`, `storage`, plus host access only to the app's own API origin.
-- Sign-in happens in the popup with the same Supabase account. The session is kept in extension storage, with token refresh. No secrets are bundled in the extension. It contains only the project URL and publishable key, which are public by design.
-- Save and list calls use the user's session token, so RLS applies exactly as in the web app.
-- The popup UI is reused from `components/link-vault-popup.tsx`. A preview of it stays at `/extension-preview` in the web app during development.
+- Manifest V3. Minimal permissions: `activeTab`, `scripting`, `storage`, plus host access only to the app's own origin (generated from `NEXT_PUBLIC_SITE_URL` at build time).
+- Sign-in happens in the popup with the same Supabase account (directly against Supabase Auth, which allows cross-origin requests). The session is kept in `chrome.storage.local`, with token refresh. No secrets are bundled: only the project URL and publishable key, which are public by design.
+- Save and list go through the app: `GET/POST /api/extension/items` and `GET /api/extension/lookup?url=`. They take `Authorization: Bearer <access token>`, verify it with `getClaims`, validate with the same zod schema as the web app, and query as the user, so RLS applies exactly as in the web app.
+- The popup reads the page's meta tags with `chrome.scripting` and runs them through the same extractor as the server (`lib/metadata/extract.ts`).
+- Source in `extension/`, built with `npm run ext:build` into `extension/dist` (git-ignored). Load instructions: `extension/README.md`.
 
 ### CSV export
 - A server route that streams all of the signed-in user's items (with tags, application status, deadline, reminder). Escape fields to avoid CSV formula injection (prefix cells beginning with `=`, `+`, `-`, `@` with a quote).
@@ -192,7 +193,7 @@ A pure function that turns citation fields into an APA-style string by type (art
 ## Project structure target
 
 ```
-app/                         routes (/, /login, /invite/[code], /extension-preview, /api/…)
+app/                         routes (/, /login, /invite/[code], /api/metadata, /api/extension/…)
 components/                  UI (v0 components, split by feature as needed)
 lib/
   database.types.ts          generated from the database (npm run db:types)
@@ -207,7 +208,7 @@ lib/
 supabase/
   migrations/                SQL files, one per change
   tests/                     RLS isolation tests (npm run test:rls) and their safety guard
-extension/                   created in Milestone 5
+extension/                   popup source (Vite); build output in extension/dist
 docs/                        these documents
 ```
 

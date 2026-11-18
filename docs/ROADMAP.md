@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 5**
+**Current milestone: 6**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -126,14 +126,22 @@ Done when: the full flow works: save opportunity, then start application, track 
 
 Goal: save and view from any page.
 
-- [ ] Choose the build tool (WXT or Vite) and explain the choice in a few lines; create `extension/`
-- [ ] Manifest V3 with minimal permissions (see ARCHITECTURE.md)
-- [ ] Popup UI from `components/link-vault-popup.tsx`, with demo-only parts removed (fake current page, preview empty-state button, sign-in toggle)
-- [ ] Sign-in in the popup with the same account; session kept in extension storage; refresh handling
-- [ ] Save tab: read the current tab's URL and meta tags, show the preview, type, tags, note, optional reminder field (disabled until Milestone 6), Save; "Already saved" detection
-- [ ] Library tab: recent and searchable items with previews; click opens the link
-- [ ] Instructions for loading the unpacked extension in Chrome and Edge
+- [x] Choose the build tool (WXT or Vite) and explain the choice in a few lines; create `extension/`
+  - Note: Plain Vite (decision 44): already installed for Vitest, the extension is one popup plus one injected function, and it reuses the web app's React, UI components and URL normalization without a second dependency tree. `npm run ext:build` writes `extension/dist`.
+- [x] Manifest V3 with minimal permissions (see ARCHITECTURE.md)
+  - Note: `activeTab`, `scripting`, `storage`; host access only to the app origin. The manifest is generated at build time from `NEXT_PUBLIC_SITE_URL`.
+- [x] Popup UI from `components/link-vault-popup.tsx`, with demo-only parts removed (fake current page, preview empty-state button, sign-in toggle)
+  - Note: `extension/src/popup.tsx`. Also removed the non-working Help button; "Create an account" became the invite-only note. The `/extension-preview` page still shows the old mock popup and is removed in Milestone 8.
+- [x] Sign-in in the popup with the same account; session kept in extension storage; refresh handling
+  - Note: Session in `chrome.storage.local`; the token is refreshed on expiry, and a 401 triggers one refresh and then sign-out.
+- [x] Save tab: read the current tab's URL and meta tags, show the preview, type, tags, note, optional reminder field (disabled until Milestone 6), Save; "Already saved" detection
+  - Note: Meta tags are read with `chrome.scripting` and parsed by the same extractor as the server (`lib/metadata/extract.ts`). Saves go through `POST /api/extension/items` (bearer token, zod, RLS).
+- [x] Library tab: recent and searchable items with previews; click opens the link
+  - Note: The 200 most recent items, searched and filtered in the popup.
+- [x] Instructions for loading the unpacked extension in Chrome and Edge
+  - Note: `extension/README.md`.
 - [ ] Test: items saved in the extension appear in the web app and vice versa
+  - Note: API round trip verified with temporary test users (save, duplicate, lookup, list, isolation between users). Waiting for the owner's browser test.
 
 Done when: owner installs the unpacked extension and uses it on real pages.
 
