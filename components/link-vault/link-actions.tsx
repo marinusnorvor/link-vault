@@ -17,8 +17,8 @@ import { formatApa } from "@/lib/citation/apa"
 import { publishedOnForInput, splitAuthors, splitTags, type ItemInput } from "@/lib/items/schema"
 import type { PageMetadata } from "@/lib/metadata/parse"
 import { parseHttpUrl } from "@/lib/url/normalize"
-import type { Opportunity, SharedRequest } from "@/lib/mock-data"
-import { ITEM_TYPES, ITEM_TYPE_LABELS, hasCitation, type Item, type ItemType } from "@/lib/types"
+import type { SharedRequest } from "@/lib/mock-data"
+import { APPLICATION_STATUS_LABELS, ITEM_TYPES, ITEM_TYPE_LABELS, hasCitation, type Application, type Item, type ItemType } from "@/lib/types"
 
 // The whole item as form input, so every save sends a complete, validated item.
 export function itemToInput(item: Item): ItemInput {
@@ -236,19 +236,20 @@ type CitationDraft = { authors: string; publishedOn: string; publisher: string; 
 
 type LinkDetailViewProps = {
   item: Item
-  opportunity?: Opportunity
+  application?: Application
   onBack: () => void
   onSave: (input: ItemInput) => Promise<boolean>
   onToggleFavorite: () => void
   onEdit: () => void
   onShare: () => void
-  onAddOpportunity: () => void
-  onOpenOpportunity: () => void
+  onStartApplication: () => void
+  onOpenApplication: () => void
+  onRestoreOpportunity: () => void
   onDelete: () => Promise<boolean>
   onToast: (message: string) => void
 }
 
-export function LinkDetailView({ item, opportunity, onBack, onSave, onToggleFavorite, onEdit, onShare, onAddOpportunity, onOpenOpportunity, onDelete, onToast }: LinkDetailViewProps) {
+export function LinkDetailView({ item, application, onBack, onSave, onToggleFavorite, onEdit, onShare, onStartApplication, onOpenApplication, onRestoreOpportunity, onDelete, onToast }: LinkDetailViewProps) {
   const [tagDraft, setTagDraft] = useState("")
   const [note, setNote] = useState(item.note ?? "")
   const [citation, setCitation] = useState<CitationDraft>({ authors: item.authors.join("; "), publishedOn: publishedOnForInput(item.publishedOn), publisher: item.publisher ?? "", doi: item.doi ?? "" })
@@ -288,7 +289,7 @@ export function LinkDetailView({ item, opportunity, onBack, onSave, onToggleFavo
 
       <aside className="flex flex-col gap-4">
         <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="pb-2"><CardTitle className="text-sm">Tags</CardTitle></CardHeader><CardContent><div className="flex flex-wrap gap-2">{item.tags.map((tag) => <Badge key={tag} variant="secondary" className="gap-1 rounded-md bg-muted/75 px-2 py-1 text-xs">{tag}<button type="button" disabled={pending} onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`} className="ml-0.5 rounded-full text-muted-foreground hover:text-foreground"><X className="size-3" /></button></Badge>)}{item.tags.length === 0 && <span className="text-xs text-muted-foreground">No tags yet.</span>}</div><form onSubmit={addTag} className="mt-3 flex gap-2"><Input value={tagDraft} onChange={(event) => setTagDraft(event.target.value)} maxLength={50} placeholder="Add a tag" aria-label="New tag" className="h-8 text-xs" /><Button type="submit" variant="outline" size="icon-sm" disabled={pending} aria-label="Add tag" className="size-8"><Plus /></Button></form></CardContent></Card>
-        {item.type === "opportunity" && <Card className="border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-white shadow-none dark:border-indigo-950 dark:from-indigo-950/35 dark:to-card"><CardHeader className="pb-2"><CardTitle className="text-sm">Opportunity tracker</CardTitle><p className="text-xs text-muted-foreground">Keep an eye on application details and next steps.</p></CardHeader><CardContent>{opportunity ? <><Badge variant="outline" className="mb-3 rounded-md border-indigo-100 bg-white text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">{opportunity.status}</Badge><Button type="button" onClick={onOpenOpportunity} className="w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">View application<ChevronRight data-icon="inline-end" /></Button></> : <Button type="button" onClick={onAddOpportunity} className="w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Plus data-icon="inline-start" />Track this opportunity</Button>}</CardContent></Card>}
+        {item.type === "opportunity" && <Card className="border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-white shadow-none dark:border-indigo-950 dark:from-indigo-950/35 dark:to-card"><CardHeader className="pb-2"><CardTitle className="text-sm">Opportunity tracker</CardTitle><p className="text-xs text-muted-foreground">Keep an eye on application details and next steps.</p></CardHeader><CardContent>{application ? <><Badge variant="outline" className="mb-3 rounded-md border-indigo-100 bg-white text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">{APPLICATION_STATUS_LABELS[application.status]}</Badge><Button type="button" onClick={onOpenApplication} className="w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">View application<ChevronRight data-icon="inline-end" /></Button></> : item.notApplying ? <><p className="mb-3 text-xs text-muted-foreground">You marked this as not applying, so it is hidden from Opportunities.</p><Button type="button" variant="outline" onClick={onRestoreOpportunity} className="w-full rounded-lg">Move back to Opportunities</Button></> : <Button type="button" onClick={onStartApplication} className="w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Plus data-icon="inline-start" />Start application</Button>}</CardContent></Card>}
         <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="pb-2"><CardTitle className="text-sm">Link details</CardTitle></CardHeader><CardContent className="flex flex-col gap-3"><div className="flex justify-between gap-3 text-xs"><span className="text-muted-foreground">Type</span><span className="font-medium">{ITEM_TYPE_LABELS[item.type]}</span></div><div className="flex justify-between gap-3 text-xs"><span className="text-muted-foreground">Saved</span><span className="font-medium">{new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span></div><a href={item.url} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-2 truncate border-t border-border/70 pt-3 text-xs text-indigo-600 hover:underline dark:text-indigo-300"><Link2 className="size-3.5 shrink-0" /><span className="truncate">{item.url}</span></a></CardContent></Card>
         <Button type="button" variant="ghost" onClick={() => setDeleteOpen(true)} className="justify-start rounded-lg text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/25"><Trash2 data-icon="inline-start" />Delete saved link</Button>
       </aside>

@@ -76,3 +76,57 @@ export function itemFromRow(row: ItemRowWithTags): Item {
     updatedAt: row.updated_at,
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Applications (Milestone 4)
+// ---------------------------------------------------------------------------------------------
+export type ApplicationStatus = Database["public"]["Enums"]["application_status"]
+export const APPLICATION_STATUSES = ["preparing", "applied", "interview", "offer", "rejected"] as const satisfies readonly ApplicationStatus[]
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  preparing: "Preparing",
+  applied: "Applied",
+  interview: "Interview",
+  offer: "Offer",
+  rejected: "Rejected",
+}
+// Still in progress (counted as "active" in the sidebar).
+export function isActiveStatus(status: ApplicationStatus): boolean {
+  return status === "preparing" || status === "applied" || status === "interview"
+}
+
+export type ChecklistEntry = { id: string; label: string; done: boolean; position: number }
+
+export type Application = {
+  id: string
+  itemId: string
+  status: ApplicationStatus
+  deadline: string | null // UTC instant
+  appliedOn: string | null // YYYY-MM-DD
+  notes: string | null
+  checklist: ChecklistEntry[]
+  createdAt: string
+  updatedAt: string
+}
+
+export const APPLICATION_SELECT = "*, checklist_entries(id, label, done, position, created_at)" as const
+
+type ApplicationRow = Tables["applications"]["Row"] & {
+  checklist_entries?: { id: string; label: string; done: boolean; position: number; created_at: string }[] | null
+}
+
+export function applicationFromRow(row: ApplicationRow): Application {
+  const checklist = [...(row.checklist_entries ?? [])]
+    .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
+    .map(({ id, label, done, position }) => ({ id, label, done, position }))
+  return {
+    id: row.id,
+    itemId: row.item_id,
+    status: row.status,
+    deadline: row.deadline,
+    appliedOn: row.applied_on,
+    notes: row.notes,
+    checklist,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}

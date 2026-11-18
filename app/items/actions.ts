@@ -149,3 +149,20 @@ export async function deleteItem(rawId: unknown): Promise<{ ok: true } | { ok: f
   revalidatePath("/")
   return { ok: true }
 }
+
+// "Not applying" hides an opportunity from the Opportunities page; the link stays in the library.
+export async function setNotApplying(rawId: unknown, rawValue: unknown): Promise<ItemResult> {
+  const id = idSchema.safeParse(rawId)
+  const value = z.boolean().safeParse(rawValue)
+  if (!id.success || !value.success) return { ok: false, error: "Unknown link." }
+  const supabase = await signedInClient()
+  if (!supabase) return { ok: false, error: SIGNED_OUT }
+
+  const { data, error } = await supabase.from("items").update({ not_applying: value.data }).eq("id", id.data).select("id").maybeSingle()
+  if (error) return { ok: false, error: "Could not update the opportunity. Try again." }
+  if (!data) return { ok: false, error: "This link no longer exists." }
+  const item = await loadItem(supabase, id.data)
+  if (!item) return { ok: false, error: "This link no longer exists." }
+  revalidatePath("/")
+  return { ok: true, item }
+}
