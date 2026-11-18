@@ -26,10 +26,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<{ statu
   return { status: response.status, body: (await response.json()) as T }
 }
 
-export type SaveResult = { ok: true; item: Item } | { ok: false; error: string; duplicate?: { id: string; title: string } }
+export type SaveResult = { ok: true; item: Item; reminderError?: string } | { ok: false; error: string; duplicate?: { id: string; title: string } }
 
-export async function saveItem(input: ItemInput): Promise<SaveResult> {
-  return (await request<SaveResult>("items", { method: "POST", body: JSON.stringify(input) })).body
+// reminder: date and time on the user's wall clock (their Link Vault timezone), or null.
+export async function saveItem(input: ItemInput, reminder: { date: string; time: string } | null = null): Promise<SaveResult> {
+  return (await request<SaveResult>("items", { method: "POST", body: JSON.stringify({ ...input, reminder }) })).body
 }
 
 export async function listItems(): Promise<Item[]> {

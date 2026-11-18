@@ -13,7 +13,7 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
   // Row-level security already limits this to the user's own row; the filter just makes it explicit.
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, email, display_name, username, timezone")
+    .select("id, email, display_name, username, timezone, email_reminders")
     .eq("id", userId)
     .maybeSingle()
   if (error) throw new Error("Could not load your profile.")
@@ -25,5 +25,6 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
     displayName: data.display_name,
     username: data.username,
     timezone: data.timezone,
+    emailReminders: data.email_reminders,
   }
 }

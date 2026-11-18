@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react"
-import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, FileText, Heart, Link2, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react"
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react"
+import { ArrowLeft, ArrowUpRight, Bell, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, FileText, Heart, Link2, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -12,11 +12,12 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { ItemImage, SiteIcon } from "@/components/link-vault/item-image"
 import { siteLabel } from "@/components/link-vault/library-view"
-import { createItem, updateItem, type ItemResult } from "@/app/items/actions"
+import { createItem, setReminder, updateItem, type ItemResult } from "@/app/items/actions"
 import { formatApa } from "@/lib/citation/apa"
 import { publishedOnForInput, splitAuthors, splitTags, type ItemInput } from "@/lib/items/schema"
 import type { PageMetadata } from "@/lib/metadata/extract"
 import { parseHttpUrl } from "@/lib/url/normalize"
+import { utcToZoned } from "@/lib/zoned-time"
 import type { SharedRequest } from "@/lib/mock-data"
 import { APPLICATION_STATUS_LABELS, ITEM_TYPES, ITEM_TYPE_LABELS, hasCitation, type Application, type Item, type ItemType } from "@/lib/types"
 
@@ -38,6 +39,24 @@ export function itemToInput(item: Item): ItemInput {
     publisher: item.publisher,
     doi: item.doi,
   }
+}
+
+// A reminder as the form shows it: date and time on the user's wall clock (empty = none).
+export type ReminderDraft = { date: string; time: string }
+
+export function reminderDraft(item: Item | undefined, timeZone: string): ReminderDraft {
+  return item?.reminder ? utcToZoned(item.reminder.remindAt, timeZone) : { date: "", time: "" }
+}
+
+export function formatReminder(remindAt: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" }).format(new Date(remindAt))
+}
+
+// Date and time inputs for a reminder, in the user's timezone.
+export function ReminderInputs({ value, onChange, compact = false }: { value: ReminderDraft; onChange: (value: ReminderDraft) => void; compact?: boolean }) {
+  const size = compact ? "h-8 text-[11px]" : "h-9 text-xs"
+  const id = useId()
+  return <div className="grid grid-cols-2 gap-2"><label className="sr-only" htmlFor={`${id}-date`}>Reminder date</label><Input id={`${id}-date`} type="date" value={value.date} onChange={(event) => onChange({ date: event.target.value, time: value.time || "09:00" })} className={size} /><label className="sr-only" htmlFor={`${id}-time`}>Reminder time</label><Input id={`${id}-time`} type="time" value={value.time} onChange={(event) => onChange({ ...value, time: event.target.value })} className={size} /></div>
 }
 
 type FormState = {
@@ -100,14 +119,17 @@ type ItemFormDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   item?: Item
+  timeZone: string
   onSaved: (item: Item, created: boolean) => void
   onOpenExisting: (id: string) => void
 }
 
 // Add a new link, or edit an existing one (when `item` is given). The parent remounts it
 // (with a key) each time it opens, so the form always starts from the current values.
-export function ItemFormDialog({ open, onOpenChange, item, onSaved, onOpenExisting }: ItemFormDialogProps) {
+export function ItemFormDialog({ open, onOpenChange, item, timeZone, onSaved, onOpenExisting }: ItemFormDialogProps) {
   const [form, setForm] = useState<FormState>(() => formFromItem(item))
+  const initialReminder = useMemo(() => reminderDraft(item, timeZone), [item, timeZone])
+  const [reminder, setReminderDraft] = useState<ReminderDraft>(initialReminder)
   const [error, setError] = useState("")
   const [duplicate, setDuplicate] = useState<{ id: string; title: string }>()
   const [pending, startTransition] = useTransition()
@@ -161,7 +183,19 @@ export function ItemFormDialog({ open, onOpenChange, item, onSaved, onOpenExisti
       const input = inputFromForm(form)
       const result: ItemResult = item ? await updateItem(item.id, input) : await createItem(input)
       if (result.ok) {
-        onSaved(result.item, !item)
+        // The reminder is saved after the link; the link stays saved even if the reminder fails.
+        let saved = result.item
+        const reminderChanged = reminder.date !== initialReminder.date || reminder.time !== initialReminder.time
+        if (reminderChanged) {
+          const reminderResult = await setReminder(saved.id, reminder.date ? reminder : null)
+          if (reminderResult.ok) saved = reminderResult.item
+          else {
+            onSaved(saved, !item)
+            setError(`Link saved, but the reminder was not: ${reminderResult.error}`)
+            return
+          }
+        }
+        onSaved(saved, !item)
         onOpenChange(false)
         return
       }
@@ -178,6 +212,7 @@ export function ItemFormDialog({ open, onOpenChange, item, onSaved, onOpenExisti
     <label className="flex flex-col gap-2 text-xs font-medium">Description<Textarea value={form.description} onChange={(event) => set("description", event.target.value)} placeholder="What is this link about?" rows={2} className="resize-y" /></label>
     <label className="flex flex-col gap-2 text-xs font-medium">Tags <span className="text-[10px] font-normal text-muted-foreground">Separate with commas</span><Input value={form.tags} onChange={(event) => set("tags", event.target.value)} placeholder="research, reading list" /></label>
     <label className="flex flex-col gap-2 text-xs font-medium">Private note <span className="text-[10px] font-normal text-muted-foreground">Only you can see this</span><Textarea value={form.note} onChange={(event) => set("note", event.target.value)} rows={2} placeholder="A thought to remember for later..." className="resize-y" /></label>
+    <div className="flex flex-col gap-2 text-xs font-medium"><span className="flex items-center gap-1.5"><Bell className="size-3.5 text-muted-foreground" />Review reminder <span className="text-[10px] font-normal text-muted-foreground">Optional. Emailed at this time ({timeZone.replaceAll("_", " ")})</span></span><ReminderInputs value={reminder} onChange={setReminderDraft} />{reminder.date && <button type="button" onClick={() => setReminderDraft({ date: "", time: "" })} className="self-start text-[11px] font-medium text-muted-foreground hover:text-foreground">Clear reminder</button>}</div>
     <label className="flex items-center justify-between gap-3 text-xs font-medium">Mark as favorite<Switch checked={form.favorite} onCheckedChange={(value) => set("favorite", value)} aria-label="Mark as favorite" /></label>
     {hasCitation(form.type) && <div className="rounded-xl border border-border/75 bg-muted/30 p-3.5"><div className="mb-3 flex items-center gap-2 text-xs font-semibold"><FileText className="size-3.5 text-indigo-600" />Citation details <span className="font-normal text-muted-foreground">Optional</span></div><div className="grid gap-3 sm:grid-cols-2"><label className="flex flex-col gap-1.5 text-[11px] font-medium">Author(s) <span className="font-normal text-muted-foreground">Separate people with ;</span><Input value={form.authors} onChange={(event) => set("authors", event.target.value)} placeholder="Smith, J.; Doe, A." className="h-8 text-xs" /></label><label className="flex flex-col gap-1.5 text-[11px] font-medium">Publication date <span className="font-normal text-muted-foreground">Year, or YYYY-MM-DD</span><Input value={form.publishedOn} onChange={(event) => set("publishedOn", event.target.value)} placeholder="2026" className="h-8 text-xs" /></label><label className="flex flex-col gap-1.5 text-[11px] font-medium">Publisher / journal<Input value={form.publisher} onChange={(event) => set("publisher", event.target.value)} placeholder="Publisher name" className="h-8 text-xs" /></label><label className="flex flex-col gap-1.5 text-[11px] font-medium">DOI<Input value={form.doi} onChange={(event) => set("doi", event.target.value)} placeholder="10.0000/example" className="h-8 text-xs" /></label></div></div>}
     {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-rose-600">{error}{duplicate && <button type="button" onClick={() => { onOpenChange(false); onOpenExisting(duplicate.id) }} className="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-300">Open “{duplicate.title}”</button>}</div>}
@@ -237,6 +272,7 @@ type CitationDraft = { authors: string; publishedOn: string; publisher: string; 
 type LinkDetailViewProps = {
   item: Item
   application?: Application
+  timeZone: string
   onBack: () => void
   onSave: (input: ItemInput) => Promise<boolean>
   onToggleFavorite: () => void
@@ -246,16 +282,18 @@ type LinkDetailViewProps = {
   onOpenApplication: () => void
   onRestoreOpportunity: () => void
   onDelete: () => Promise<boolean>
+  onSetReminder: (value: ReminderDraft | null) => Promise<boolean>
   onToast: (message: string) => void
 }
 
-export function LinkDetailView({ item, application, onBack, onSave, onToggleFavorite, onEdit, onShare, onStartApplication, onOpenApplication, onRestoreOpportunity, onDelete, onToast }: LinkDetailViewProps) {
+export function LinkDetailView({ item, application, timeZone, onSetReminder, onBack, onSave, onToggleFavorite, onEdit, onShare, onStartApplication, onOpenApplication, onRestoreOpportunity, onDelete, onToast }: LinkDetailViewProps) {
   const [tagDraft, setTagDraft] = useState("")
   const [note, setNote] = useState(item.note ?? "")
   const [citation, setCitation] = useState<CitationDraft>({ authors: item.authors.join("; "), publishedOn: publishedOnForInput(item.publishedOn), publisher: item.publisher ?? "", doi: item.doi ?? "" })
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [citationCopied, setCitationCopied] = useState(false)
   const [noteStatus, setNoteStatus] = useState("")
+  const [reminder, setReminderDraft] = useState<ReminderDraft>(() => reminderDraft(item, timeZone))
   const [pending, startTransition] = useTransition()
   const site = siteLabel(item)
 
@@ -277,7 +315,7 @@ export function LinkDetailView({ item, application, onBack, onSave, onToggleFavo
     <button type="button" onClick={onBack} className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"><ArrowLeft className="size-4" />Back to your library</button>
     <div className="grid gap-7 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
       <div className="min-w-0">
-        <div className="relative mb-5 h-56 overflow-hidden rounded-2xl bg-muted sm:h-[330px]"><ItemImage src={item.imageUrl} title={item.title} url={item.url} letterClassName="text-7xl" /><div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-950/5 to-transparent" /><div className="absolute bottom-4 left-4 flex items-center gap-2 sm:bottom-6 sm:left-6"><Badge className="border border-white/40 bg-white/90 text-slate-700 hover:bg-white/90">{ITEM_TYPE_LABELS[item.type]}</Badge></div><Button type="button" variant="ghost" size="icon" onClick={onToggleFavorite} aria-label={item.favorite ? "Remove from favorites" : "Add to favorites"} aria-pressed={item.favorite} className="absolute right-4 top-4 rounded-full bg-white/90 text-amber-500 shadow-sm hover:bg-white"><Star className={`size-4 ${item.favorite ? "fill-current" : ""}`} /></Button></div>
+        <div className="relative mb-5 h-56 overflow-hidden rounded-2xl bg-muted sm:h-[330px]"><ItemImage src={item.imageUrl} title={item.title} url={item.url} letterClassName="text-7xl" /><div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-950/5 to-transparent" /><div className="absolute bottom-4 left-4 flex items-center gap-2 sm:bottom-6 sm:left-6"><Badge className="border border-white/40 bg-white/90 text-slate-700 hover:bg-white/90">{ITEM_TYPE_LABELS[item.type]}</Badge>{item.reminder && <Badge variant="outline" className="border-white/60 bg-white/15 text-white backdrop-blur"><Bell data-icon="inline-start" />{item.reminder.sentAt ? "Reminder sent" : "Reminder set"}</Badge>}</div><Button type="button" variant="ghost" size="icon" onClick={onToggleFavorite} aria-label={item.favorite ? "Remove from favorites" : "Add to favorites"} aria-pressed={item.favorite} className="absolute right-4 top-4 rounded-full bg-white/90 text-amber-500 shadow-sm hover:bg-white"><Star className={`size-4 ${item.favorite ? "fill-current" : ""}`} /></Button></div>
         <div className="mb-6 flex items-center gap-2 text-xs text-muted-foreground"><SiteIcon url={item.url} /><span>{site}</span>{item.organization && <><span>·</span><span>{item.organization}</span></>}<span>·</span><span>Saved {longDate(item.createdAt)}</span></div>
         <h1 className="max-w-3xl text-2xl font-semibold leading-tight tracking-[-0.04em] sm:text-[34px]">{item.title}</h1><p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">{item.description || "Add a little context to remember what made this one worth saving."}</p>
         <div className="mt-5 flex flex-wrap gap-2"><a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-lg bg-indigo-600 px-3.5 text-xs font-medium text-white transition hover:bg-indigo-700">Open original<ExternalLink className="size-3.5" /></a><Button type="button" variant="outline" onClick={onEdit} className="h-9 rounded-lg"><Pencil data-icon="inline-start" />Edit details</Button><Button type="button" variant="outline" onClick={onShare} className="h-9 rounded-lg"><Share2 data-icon="inline-start" />Share link</Button><Button type="button" variant="outline" onClick={onToggleFavorite} className="h-9 rounded-lg"><Heart data-icon="inline-start" className={item.favorite ? "fill-rose-500 text-rose-500" : ""} />{item.favorite ? "Favorited" : "Favorite"}</Button></div>
@@ -289,6 +327,7 @@ export function LinkDetailView({ item, application, onBack, onSave, onToggleFavo
 
       <aside className="flex flex-col gap-4">
         <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="pb-2"><CardTitle className="text-sm">Tags</CardTitle></CardHeader><CardContent><div className="flex flex-wrap gap-2">{item.tags.map((tag) => <Badge key={tag} variant="secondary" className="gap-1 rounded-md bg-muted/75 px-2 py-1 text-xs">{tag}<button type="button" disabled={pending} onClick={() => removeTag(tag)} aria-label={`Remove tag ${tag}`} className="ml-0.5 rounded-full text-muted-foreground hover:text-foreground"><X className="size-3" /></button></Badge>)}{item.tags.length === 0 && <span className="text-xs text-muted-foreground">No tags yet.</span>}</div><form onSubmit={addTag} className="mt-3 flex gap-2"><Input value={tagDraft} onChange={(event) => setTagDraft(event.target.value)} maxLength={50} placeholder="Add a tag" aria-label="New tag" className="h-8 text-xs" /><Button type="submit" variant="outline" size="icon-sm" disabled={pending} aria-label="Add tag" className="size-8"><Plus /></Button></form></CardContent></Card>
+        <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="pb-2"><CardTitle className="text-sm">Reminder</CardTitle></CardHeader><CardContent>{item.reminder && <p className="mb-2 text-xs text-muted-foreground">{item.reminder.sentAt ? "Sent for " : "Emails you on "}<span className="font-medium text-foreground">{formatReminder(item.reminder.remindAt, timeZone)}</span></p>}<label className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="size-4" />{item.reminder ? "Change to" : "Remind me on"}</label><div className="mt-2"><ReminderInputs value={reminder} onChange={setReminderDraft} compact /></div><div className="mt-2 flex items-center gap-3"><Button type="button" size="sm" variant="outline" disabled={pending || !reminder.date || !reminder.time} onClick={() => startTransition(async () => { await onSetReminder(reminder) })} className="h-8 rounded-lg text-xs">Save reminder</Button>{item.reminder && <button type="button" disabled={pending} onClick={() => startTransition(async () => { if (await onSetReminder(null)) setReminderDraft({ date: "", time: "" }) })} className="text-[11px] font-medium text-muted-foreground hover:text-foreground">Remove reminder</button>}</div><p className="mt-2 text-[10px] text-muted-foreground">Times are in your timezone ({timeZone.replaceAll("_", " ")}).</p></CardContent></Card>
         {item.type === "opportunity" && <Card className="border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-white shadow-none dark:border-indigo-950 dark:from-indigo-950/35 dark:to-card"><CardHeader className="pb-2"><CardTitle className="text-sm">Opportunity tracker</CardTitle><p className="text-xs text-muted-foreground">Keep an eye on application details and next steps.</p></CardHeader><CardContent>{application ? <><Badge variant="outline" className="mb-3 rounded-md border-indigo-100 bg-white text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">{APPLICATION_STATUS_LABELS[application.status]}</Badge><Button type="button" onClick={onOpenApplication} className="w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">View application<ChevronRight data-icon="inline-end" /></Button></> : item.notApplying ? <><p className="mb-3 text-xs text-muted-foreground">You marked this as not applying, so it is hidden from Opportunities.</p><Button type="button" variant="outline" onClick={onRestoreOpportunity} className="w-full rounded-lg">Move back to Opportunities</Button></> : <Button type="button" onClick={onStartApplication} className="w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Plus data-icon="inline-start" />Start application</Button>}</CardContent></Card>}
         <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader className="pb-2"><CardTitle className="text-sm">Link details</CardTitle></CardHeader><CardContent className="flex flex-col gap-3"><div className="flex justify-between gap-3 text-xs"><span className="text-muted-foreground">Type</span><span className="font-medium">{ITEM_TYPE_LABELS[item.type]}</span></div><div className="flex justify-between gap-3 text-xs"><span className="text-muted-foreground">Saved</span><span className="font-medium">{new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span></div><a href={item.url} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-2 truncate border-t border-border/70 pt-3 text-xs text-indigo-600 hover:underline dark:text-indigo-300"><Link2 className="size-3.5 shrink-0" /><span className="truncate">{item.url}</span></a></CardContent></Card>
         <Button type="button" variant="ghost" onClick={() => setDeleteOpen(true)} className="justify-start rounded-lg text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/25"><Trash2 data-icon="inline-start" />Delete saved link</Button>

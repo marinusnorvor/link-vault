@@ -6,6 +6,7 @@ export type CurrentProfile = {
   displayName: string | null
   username: string | null
   timezone: string
+  emailReminders: boolean
 }
 
 // Name to show: the display name, or the email when no name is set.

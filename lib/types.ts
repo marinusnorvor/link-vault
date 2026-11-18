@@ -40,20 +40,26 @@ export type Item = {
   publisher: string | null
   doi: string | null
   tags: string[]
+  reminder: ItemReminder | null
   createdAt: string
   updatedAt: string
 }
 
-// Columns to select for an item, including its tag names.
-export const ITEM_SELECT = "*, item_tags(tags(name))" as const
+// remindAt is a UTC instant; sentAt is set once the reminder job has claimed (and emailed) it.
+export type ItemReminder = { remindAt: string; sentAt: string | null }
 
-type ItemRowWithTags = ItemRow & { item_tags?: { tags: { name: string } | null }[] | null }
+// Columns to select for an item, including its tag names and reminder.
+export const ITEM_SELECT = "*, item_tags(tags(name)), reminders(remind_at, sent_at)" as const
+
+type ReminderRow = { remind_at: string; sent_at: string | null }
+type ItemRowWithTags = ItemRow & { item_tags?: { tags: { name: string } | null }[] | null; reminders?: ReminderRow | ReminderRow[] | null }
 
 export function itemFromRow(row: ItemRowWithTags): Item {
   const tags = (row.item_tags ?? [])
     .map((link) => link.tags?.name)
     .filter((name): name is string => Boolean(name))
     .sort((a, b) => a.localeCompare(b))
+  const reminderRow = Array.isArray(row.reminders) ? row.reminders[0] : row.reminders
   return {
     id: row.id,
     url: row.url,
@@ -72,6 +78,7 @@ export function itemFromRow(row: ItemRowWithTags): Item {
     publisher: row.publisher,
     doi: row.doi,
     tags,
+    reminder: reminderRow ? { remindAt: reminderRow.remind_at, sentAt: reminderRow.sent_at } : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }

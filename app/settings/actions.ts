@@ -1,11 +1,12 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 import { displayNameSchema } from "@/lib/display-name"
 import { createClient } from "@/lib/supabase/server"
 import { timeZoneSchema } from "@/lib/timezone"
 
-type ProfileChange = { timezone: string } | { display_name: string | null }
+type ProfileChange = { timezone: string } | { display_name: string | null } | { email_reminders: boolean }
 type UpdateResult<T> = { ok: true; row: T } | { ok: false; error: string }
 
 // Updates the signed-in user's own profile row. RLS and column grants enforce this in the
@@ -39,4 +40,13 @@ export async function saveDisplayName(value: unknown): Promise<SaveDisplayNameRe
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Enter a valid name." }
   const result = await updateOwnProfile<{ display_name: string | null }>({ display_name: parsed.data }, "display_name", "Could not save your name. Try again.")
   return result.ok ? { ok: true, displayName: result.row.display_name } : result
+}
+
+export type SaveEmailRemindersResult = { ok: true; emailReminders: boolean } | { ok: false; error: string }
+
+export async function saveEmailReminders(value: unknown): Promise<SaveEmailRemindersResult> {
+  const parsed = z.boolean().safeParse(value)
+  if (!parsed.success) return { ok: false, error: "Choose on or off." }
+  const result = await updateOwnProfile<{ email_reminders: boolean }>({ email_reminders: parsed.data }, "email_reminders", "Could not save the setting. Try again.")
+  return result.ok ? { ok: true, emailReminders: result.row.email_reminders } : result
 }

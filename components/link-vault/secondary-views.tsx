@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react"
-import { ArrowDownToLine, Check, Copy, Plus, Settings2, ShieldCheck, UserRound, Users, X } from "lucide-react"
+import { ArrowDownToLine, Bell, Check, Copy, Plus, Settings2, ShieldCheck, UserRound, Users, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -14,7 +14,7 @@ import type { Invite, ProfileAnswer, SharedRequest } from "@/lib/mock-data"
 import { signOut } from "@/app/login/actions"
 import type { CurrentProfile } from "@/lib/profile-display"
 import { timeZoneOptions } from "@/lib/timezone"
-import { saveDisplayName, saveTimezone } from "@/app/settings/actions"
+import { saveDisplayName, saveEmailReminders, saveTimezone } from "@/app/settings/actions"
 import { setDefaultLibraryLayout, useDefaultLibraryLayout } from "@/lib/preferences"
 import { DISPLAY_NAME_MAX } from "@/lib/display-name"
 
@@ -113,6 +113,23 @@ function DisplayNameSetting({ initial, focus, onFocused }: { initial: string | n
   return <form onSubmit={submit} className="sm:col-span-2"><label htmlFor="display-name-setting" className="text-xs text-muted-foreground">Display name</label><div className="mt-1.5 flex gap-2"><Input ref={inputRef} id="display-name-setting" value={value} maxLength={DISPLAY_NAME_MAX} placeholder="How your name appears in Link Vault" autoComplete="name" onChange={(event) => { setValue(event.target.value); setStatus(undefined) }} className="h-9 max-w-sm bg-background" /><Button type="submit" variant="outline" disabled={pending || value.trim() === saved} className="rounded-lg">{pending ? "Saving…" : "Save"}</Button></div>{status && <p role={status.kind === "error" ? "alert" : "status"} className={`mt-1.5 text-xs ${status.kind === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{status.text}</p>}</form>
 }
 
+// Turns reminder emails on or off (profiles.email_reminders). Saves on change.
+function EmailRemindersSetting({ initial }: { initial: boolean }) {
+  const [enabled, setEnabled] = useState(initial)
+  const [error, setError] = useState("")
+  const [pending, startTransition] = useTransition()
+  const change = (value: boolean) => {
+    setEnabled(value)
+    setError("")
+    startTransition(async () => {
+      const result = await saveEmailReminders(value)
+      if (result.ok) setEnabled(result.emailReminders)
+      else { setEnabled(!value); setError(result.error) }
+    })
+  }
+  return <div className="flex items-center justify-between gap-5"><div><p className="text-sm font-medium">Email me my review reminders</p><p className="mt-1 text-xs text-muted-foreground">When off, reminders still show in Review later, but no email is sent.</p>{error && <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}</div><Switch checked={enabled} disabled={pending} onCheckedChange={change} aria-label="Email me my review reminders" /></div>
+}
+
 // Saves on change. The server validates the value again before storing it.
 function TimezoneSetting({ initial }: { initial: string }) {
   const [timezone, setTimezone] = useState(initial)
@@ -143,6 +160,7 @@ export function SettingsView({ profile, dark, onThemeChange, onExport, focusDisp
     <SectionHeading eyebrow="MAKE IT FEEL LIKE YOURS" title="Settings" description="A few thoughtful choices for how Link Vault works for you." />
     <div className="flex flex-col gap-5">
       <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><UserRound className="size-4" /></div><CardTitle className="text-base">Account</CardTitle><CardDescription>Your basic account details.</CardDescription></CardHeader><CardContent className="grid gap-5 sm:grid-cols-2"><DisplayNameSetting initial={profile.displayName} focus={focusDisplayName} onFocused={onDisplayNameFocused} /><div><p className="text-xs text-muted-foreground">Email address</p><p className="mt-1.5 text-sm font-medium">{profile.email}</p></div><form action={signOut}><Button type="submit" variant="outline" className="rounded-lg">Sign out</Button></form></CardContent></Card>
+      <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><Bell className="size-4" /></div><CardTitle className="text-base">Notifications</CardTitle><CardDescription>Choose what you&apos;d like a gentle nudge about.</CardDescription></CardHeader><CardContent><EmailRemindersSetting initial={profile.emailReminders} /></CardContent></Card>
       <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><Settings2 className="size-4" /></div><CardTitle className="text-base">Preferences</CardTitle><CardDescription>Make your workspace a little more comfortable.</CardDescription></CardHeader><CardContent className="divide-y divide-border/70"><div className="flex items-center justify-between gap-5 py-4 first:pt-0"><div><p className="text-sm font-medium">Dark appearance</p><p className="mt-1 text-xs text-muted-foreground">A softer view for evenings and low light.</p></div><Switch checked={dark} onCheckedChange={onThemeChange} aria-label="Dark appearance" /></div><div className="flex items-center justify-between gap-5 py-4 last:pb-0"><div><p className="text-sm font-medium">Default library view</p><p className="mt-1 text-xs text-muted-foreground">Choose how your saved links appear. Remembered in this browser.</p></div><select aria-label="Default library view" value={defaultLayout} onChange={(event) => setDefaultLibraryLayout(event.target.value === "list" ? "list" : "grid")} className="h-9 rounded-lg border border-border bg-background px-3 text-xs outline-none"><option value="grid">Grid</option><option value="list">List</option></select></div><TimezoneSetting initial={profile.timezone} /></CardContent></Card>
       <Card className="border-border/75 shadow-sm shadow-slate-900/[0.02]"><CardHeader><div className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><ShieldCheck className="size-4" /></div><CardTitle className="text-base">Privacy & data</CardTitle><CardDescription>Your saved links and notes belong to you.</CardDescription></CardHeader><CardContent><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-medium">Export your data</p><p className="mt-1 text-xs text-muted-foreground">Download a copy of your saved links, tags, and notes.</p></div><Button type="button" variant="outline" onClick={onExport} className="rounded-lg"><ArrowDownToLine data-icon="inline-start" />Export library</Button></div><div className="mt-5 border-t border-border/70 pt-4"><p className="text-xs leading-relaxed text-muted-foreground">Your links, notes and tags are stored in your Link Vault account. Only you can see them, unless you choose to share a link.</p></div></CardContent></Card>
     </div>

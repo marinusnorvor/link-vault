@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { findByNormalizedUrl, insertItem, itemColumns, loadItem, setItemTags, type ItemResult } from "@/lib/items/mutations"
+import { applyReminder } from "@/lib/items/reminders"
 import { firstError, itemInputSchema } from "@/lib/items/schema"
 import { createClient } from "@/lib/supabase/server"
 import { normalizeUrl } from "@/lib/url/normalize"
@@ -101,6 +102,23 @@ export async function setNotApplying(rawId: unknown, rawValue: unknown): Promise
   const { data, error } = await supabase.from("items").update({ not_applying: value.data }).eq("id", id.data).select("id").maybeSingle()
   if (error) return { ok: false, error: "Could not update the opportunity. Try again." }
   if (!data) return { ok: false, error: "This link no longer exists." }
+  const item = await loadItem(supabase, id.data)
+  if (!item) return { ok: false, error: "This link no longer exists." }
+  revalidatePath("/")
+  return { ok: true, item }
+}
+
+// Sets, moves or removes (null) the item's reminder; the time is in the user's timezone.
+export async function setReminder(rawId: unknown, rawInput: unknown): Promise<ItemResult> {
+  const id = idSchema.safeParse(rawId)
+  if (!id.success) return { ok: false, error: "Unknown link." }
+  const supabase = await createClient()
+  const { data: claims } = await supabase.auth.getClaims()
+  const userId = claims?.claims?.sub
+  if (typeof userId !== "string") return { ok: false, error: SIGNED_OUT }
+
+  const result = await applyReminder(supabase, userId, id.data, rawInput)
+  if (!result.ok) return result
   const item = await loadItem(supabase, id.data)
   if (!item) return { ok: false, error: "This link no longer exists." }
   revalidatePath("/")

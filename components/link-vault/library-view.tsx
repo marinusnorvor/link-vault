@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { BookOpen, Check, Grid2X2, Heart, List, Search, Star } from "lucide-react"
+import { Bell, BookOpen, Check, Grid2X2, Heart, List, Search, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -37,6 +37,7 @@ function LinkCard({ item, onOpen, onToggleFavorite, listMode }: { item: Item; on
           <ItemImage src={item.imageUrl} title={item.title} url={item.url} imgClassName="transition-transform duration-500 group-hover:scale-[1.03]" />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent" />
           <Badge className="absolute bottom-3 left-3 border border-white/40 bg-white/90 text-slate-700 shadow-sm backdrop-blur-sm hover:bg-white/90">{ITEM_TYPE_LABELS[item.type]}</Badge>
+          {item.reminder && !item.reminder.sentAt && <span className="absolute right-14 top-3 flex size-8 items-center justify-center rounded-full border border-white/60 bg-white/90 text-indigo-600 shadow-sm" title="Reminder set" aria-label="Reminder set"><Bell className="size-4" /></span>}
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${listMode ? "p-4 sm:py-5 sm:pl-5 sm:pr-14" : "p-4"}`}>
           <div className="mb-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -64,12 +65,12 @@ export function LibraryView({ items, search, onOpen, onToggleFavorite, onAddLink
   const [activeType, setActiveType] = useState<(typeof typeFilters)[number]>("all")
   const [tag, setTag] = useState("All tags")
   const [favoritesOnly, setFavoritesOnly] = useState(initialMode === "favorites")
-  const [sort, setSort] = useState("Newest")
+  const [hasReminder, setHasReminder] = useState(initialMode === "review")
+  const [sort, setSort] = useState(initialMode === "review" ? "Reminder date" : "Newest")
   // Starts from the per-browser default (Settings); the toggle overrides it for this visit.
   const defaultLayout = useDefaultLibraryLayout()
   const [layoutChoice, setLayout] = useState<"grid" | "list" | null>(null)
   const layout = layoutChoice ?? defaultLayout
-  // Reminders arrive in Milestone 6; until then no item has one, so Review later is empty.
   const reviewOnly = initialMode === "review"
 
   const allTags = useMemo(() => Array.from(new Set(items.flatMap((item) => item.tags))).sort(), [items])
@@ -77,14 +78,15 @@ export function LibraryView({ items, search, onOpen, onToggleFavorite, onAddLink
     const term = search.trim().toLowerCase()
     const next = items.filter((item) => {
       const matchesSearch = !term || [item.title, siteLabel(item), item.description ?? "", item.organization ?? "", item.note ?? "", ...item.tags].join(" ").toLowerCase().includes(term)
-      return matchesSearch && !reviewOnly && (activeType === "all" || item.type === activeType) && (tag === "All tags" || item.tags.includes(tag)) && (!favoritesOnly || item.favorite)
+      return matchesSearch && (activeType === "all" || item.type === activeType) && (tag === "All tags" || item.tags.includes(tag)) && (!hasReminder || Boolean(item.reminder)) && (!favoritesOnly || item.favorite)
     })
     return [...next].sort((a, b) => {
       if (sort === "Oldest") return a.createdAt.localeCompare(b.createdAt)
       if (sort === "Title") return a.title.localeCompare(b.title)
+      if (sort === "Reminder date") return (a.reminder?.remindAt ?? "9999").localeCompare(b.reminder?.remindAt ?? "9999")
       return b.createdAt.localeCompare(a.createdAt)
     })
-  }, [items, search, activeType, tag, favoritesOnly, sort, reviewOnly])
+  }, [items, search, activeType, tag, hasReminder, favoritesOnly, sort])
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-5 pb-10 pt-8 sm:px-8 lg:px-10">
@@ -113,11 +115,12 @@ export function LibraryView({ items, search, onOpen, onToggleFavorite, onAddLink
             </select>
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">⌄</span>
           </label>
+          <button type="button" onClick={() => setHasReminder((value) => !value)} aria-pressed={hasReminder} className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition ${hasReminder ? "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200" : "border-border bg-card text-muted-foreground hover:bg-muted"}`}><Bell className="size-3.5" />Has reminder</button>
           <button type="button" onClick={() => setFavoritesOnly((value) => !value)} aria-pressed={favoritesOnly} className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition ${favoritesOnly ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" : "border-border bg-card text-muted-foreground hover:bg-muted"}`}><Heart className={`size-3.5 ${favoritesOnly ? "fill-current" : ""}`} />Favorites</button>
-          {(activeType !== "all" || tag !== "All tags" || favoritesOnly) && <button type="button" onClick={() => { setActiveType("all"); setTag("All tags"); setFavoritesOnly(false) }} className="px-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Clear filters</button>}
+          {(activeType !== "all" || tag !== "All tags" || favoritesOnly || hasReminder) && <button type="button" onClick={() => { setActiveType("all"); setTag("All tags"); setFavoritesOnly(false); setHasReminder(false) }} className="px-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Clear filters</button>}
         </div>
         <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">Sort by <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus:border-indigo-400"><option>Newest</option><option>Oldest</option><option>Title</option></select></label>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">Sort by <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-9 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus:border-indigo-400"><option>Newest</option><option>Oldest</option><option>Title</option><option>Reminder date</option></select></label>
           <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Grid view" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")} className={`size-8 ${layout === "grid" ? "bg-muted text-indigo-600" : "text-muted-foreground"}`}><Grid2X2 className="size-4" /></Button>
             <Button type="button" variant="ghost" size="icon-sm" aria-label="List view" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`size-8 ${layout === "list" ? "bg-muted text-indigo-600" : "text-muted-foreground"}`}><List className="size-4" /></Button>
@@ -129,9 +132,9 @@ export function LibraryView({ items, search, onOpen, onToggleFavorite, onAddLink
         {filtered.map((item) => <LinkCard key={item.id} item={item} onOpen={() => onOpen(item)} onToggleFavorite={() => onToggleFavorite(item.id)} listMode={layout === "list"} />)}
       </div> : <div className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 px-6 text-center">
         <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300"><Search className="size-5" /></span>
-        <h2 className="text-base font-semibold">{reviewOnly ? "Nothing to review yet" : items.length === 0 ? "Your library is empty" : "No saved links found"}</h2>
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{reviewOnly ? "Links with a review reminder will show up here." : items.length === 0 ? "Save a link to start building your library." : "Try adjusting your search or filters."}</p>
-        {!reviewOnly && <Button type="button" onClick={onAddLink} className="mt-5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Check data-icon="inline-start" />{items.length === 0 ? "Add your first link" : "Add a link"}</Button>}
+        <h2 className="text-base font-semibold">{reviewOnly && hasReminder ? "Nothing to review yet" : items.length === 0 ? "Your library is empty" : "No saved links found"}</h2>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{reviewOnly && hasReminder ? "Links with a review reminder show up here. Set one on any link's page." : items.length === 0 ? "Save a link to start building your library." : "Try adjusting your search or filters."}</p>
+        {!(reviewOnly && hasReminder) && <Button type="button" onClick={onAddLink} className="mt-5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Check data-icon="inline-start" />{items.length === 0 ? "Add your first link" : "Add a link"}</Button>}
       </div>}
     </div>
   )

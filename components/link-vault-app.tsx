@@ -8,13 +8,13 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { initialAnswers, initialInvites, initialSharedRequests, type Invite, type ProfileAnswer, type SharedRequest } from "@/lib/mock-data"
 import { addChecklistEntry, removeChecklistEntry, setChecklistEntryDone, startApplication, updateApplication, type ApplicationResult } from "@/app/applications/actions"
-import { deleteItem, setFavorite, setNotApplying, updateItem } from "@/app/items/actions"
+import { deleteItem, setFavorite, setNotApplying, setReminder, updateItem } from "@/app/items/actions"
 import { csvRows } from "@/lib/csv"
 import type { ItemInput } from "@/lib/items/schema"
 import { ITEM_TYPE_LABELS, isActiveStatus, type Application, type Item } from "@/lib/types"
 import { LibraryView } from "@/components/link-vault/library-view"
 import { ApplicationDetail, ApplicationsView, OpportunitiesView, StartDialog, type ApplicationEdit, type StartInput } from "@/components/link-vault/opportunities-view"
-import { ItemFormDialog, LinkDetailView, ShareLinkDialog } from "@/components/link-vault/link-actions"
+import { ItemFormDialog, LinkDetailView, ShareLinkDialog, type ReminderDraft } from "@/components/link-vault/link-actions"
 import { ProfileAnswersView, SettingsView, SharedInboxView } from "@/components/link-vault/secondary-views"
 import { initials, shownName, workspaceLabel, type CurrentProfile } from "@/lib/profile-display"
 
@@ -101,7 +101,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
   const selectedApplication = applications.find((application) => application.id === selectedApplicationId)
   const selectedShareItem = links.find((link) => link.id === shareItemId)
   const pendingShareCount = requests.filter((request) => request.direction === "inbound" && request.status === "Pending").length
-  const reviewCount = 0 // Reminders arrive in Milestone 6.
+  const reviewCount = links.filter((item) => item.reminder && !item.reminder.sentAt).length
   const activeApplicationCount = applications.filter((application) => isActiveStatus(application.status)).length
   // Opportunities: items of type opportunity with no application that were not dismissed.
   const openOpportunities = links.filter((item) => item.type === "opportunity" && !item.notApplying && !applications.some((application) => application.itemId === item.id))
@@ -130,6 +130,13 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
     if (result.ok) replaceItem(result.item)
     else setToastMessage(result.error)
     return result.ok
+  }
+  const saveReminder = async (id: string, value: ReminderDraft | null) => {
+    const result = await setReminder(id, value)
+    if (!result.ok) { setToastMessage(result.error); return false }
+    replaceItem(result.item)
+    setToastMessage(value ? "Reminder saved" : "Reminder removed")
+    return true
   }
   const removeItem = async (id: string) => {
     const result = await deleteItem(id)
@@ -191,7 +198,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
   }
 
   const renderPage = () => {
-    if (selectedLink) return <LinkDetailView key={`${selectedLink.id}:${selectedLink.updatedAt}`} item={selectedLink} application={applicationForLink} onBack={() => setSelectedLinkId(undefined)} onSave={(input) => saveItem(selectedLink.id, input)} onToggleFavorite={() => void toggleFavorite(selectedLink.id)} onEdit={() => openEdit(selectedLink)} onShare={() => setShareItemId(selectedLink.id)} onStartApplication={() => setStartForItem(selectedLink)} onOpenApplication={() => { setSelectedApplicationId(applicationForLink?.id); setSelectedLinkId(undefined); setActiveView("applications") }} onRestoreOpportunity={() => void markNotApplying(selectedLink.id, false)} onDelete={() => removeItem(selectedLink.id)} onToast={setToastMessage} />
+    if (selectedLink) return <LinkDetailView key={`${selectedLink.id}:${selectedLink.updatedAt}`} item={selectedLink} application={applicationForLink} timeZone={profile.timezone} onSetReminder={(value) => saveReminder(selectedLink.id, value)} onBack={() => setSelectedLinkId(undefined)} onSave={(input) => saveItem(selectedLink.id, input)} onToggleFavorite={() => void toggleFavorite(selectedLink.id)} onEdit={() => openEdit(selectedLink)} onShare={() => setShareItemId(selectedLink.id)} onStartApplication={() => setStartForItem(selectedLink)} onOpenApplication={() => { setSelectedApplicationId(applicationForLink?.id); setSelectedLinkId(undefined); setActiveView("applications") }} onRestoreOpportunity={() => void markNotApplying(selectedLink.id, false)} onDelete={() => removeItem(selectedLink.id)} onToast={setToastMessage} />
     if (activeView === "library" || activeView === "review" || activeView === "favorites") return <LibraryView key={activeView} items={links} search={search} initialMode={activeView} onOpen={(item) => setSelectedLinkId(item.id)} onToggleFavorite={(id) => void toggleFavorite(id)} onAddLink={openAdd} />
     if (activeView === "applications" && selectedApplication) return <ApplicationDetail key={selectedApplication.id} application={selectedApplication} item={links.find((item) => item.id === selectedApplication.itemId)} timeZone={profile.timezone} onBack={() => setSelectedApplicationId(undefined)} onSave={(input) => saveApplication(selectedApplication.id, input)} onAddEntry={async (label) => applyResult(await addChecklistEntry(selectedApplication.id, label))} onToggleEntry={(entryId, done) => void setChecklistEntryDone(entryId, done).then(applyResult)} onRemoveEntry={(entryId) => void removeChecklistEntry(entryId).then(applyResult)} onOpenLink={(item) => setSelectedLinkId(item.id)} />
     if (activeView === "opportunities") return <OpportunitiesView items={openOpportunities} onOpen={(item) => setSelectedLinkId(item.id)} onStart={startApplicationFor} onNotApplying={(itemId) => void markNotApplying(itemId, true)} />
@@ -207,7 +214,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
       <main className="min-w-0 flex-1 pb-20 md:pb-0">{renderPage()}</main>
     </div>
     <MobileNavigation activeView={activeView} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedApplicationId(undefined) }} />
-    <ItemFormDialog key={form.key} open={form.open} item={form.item} onOpenChange={(open) => setForm((current) => ({ ...current, open }))} onSaved={itemSaved} onOpenExisting={openExisting} />
+    <ItemFormDialog key={form.key} open={form.open} item={form.item} timeZone={profile.timezone} onOpenChange={(open) => setForm((current) => ({ ...current, open }))} onSaved={itemSaved} onOpenExisting={openExisting} />
     <StartDialog open={Boolean(startForItem)} onOpenChange={(open) => { if (!open) setStartForItem(undefined) }} title={startForItem?.title ?? ""} onStart={(input) => startForItem ? startApplicationFor(startForItem.id, input) : Promise.resolve(null)} />
     <ShareLinkDialog open={Boolean(shareItemId)} onOpenChange={(open) => { if (!open) setShareItemId(undefined) }} item={selectedShareItem} onShare={shareLink} onToast={setToastMessage} />
     <div className={`pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 transition-all duration-200 md:bottom-6 ${toastMessage ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`} aria-live="polite" aria-atomic="true"><div className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground px-4 py-3 text-xs font-medium text-background shadow-xl shadow-slate-950/15"><span className="flex size-5 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-400"><CheckIcon /></span>{toastMessage}</div></div>

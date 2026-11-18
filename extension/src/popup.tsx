@@ -53,6 +53,10 @@ function SaveTab({ onSignedOut, onSaved }: { onSignedOut: () => void; onSaved: (
   const [note, setNote] = useState("")
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
+  const [remind, setRemind] = useState(false)
+  const [reminderDate, setReminderDate] = useState("")
+  const [reminderTime, setReminderTime] = useState("09:00")
+  const [notice, setNotice] = useState("")
 
   useEffect(() => {
     let cancelled = false
@@ -104,8 +108,9 @@ function SaveTab({ onSignedOut, onSaved }: { onSignedOut: () => void; onSaved: (
     setSaving(true)
     setError("")
     try {
-      const result = await saveItem(input)
-      if (result.ok) { setState({ phase: "saved", item: result.item }); onSaved() }
+      if (remind && !reminderDate) { setError("Pick a date for the reminder, or turn it off."); return }
+      const result = await saveItem(input, remind ? { date: reminderDate, time: reminderTime } : null)
+      if (result.ok) { setState({ phase: "saved", item: result.item }); setNotice(result.reminderError ? `Saved, but the reminder was not: ${result.reminderError}` : ""); onSaved() }
       else if (result.duplicate) setState({ ...state, existing: result.duplicate })
       else setError(result.error)
     } catch (saveError) {
@@ -118,7 +123,7 @@ function SaveTab({ onSignedOut, onSaved }: { onSignedOut: () => void; onSaved: (
 
   if (state.phase === "loading") return <div className="flex flex-1 items-center justify-center text-[11px] text-muted-foreground">Reading this page…</div>
   if (state.phase === "unsupported") return <div className="flex flex-1 flex-col items-center justify-center px-8 text-center"><Globe2 className="mb-2 size-5 text-muted-foreground/60" /><p className="text-[12px] font-medium">This page can&apos;t be saved</p><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Only web pages (http or https) can be saved. Open a web page and try again.</p></div>
-  if (state.phase === "saved") return <div className="flex flex-1 flex-col items-center justify-center px-5 text-center"><span className="mb-4 flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><Check className="size-5" /></span><h2 className="text-[16px] font-semibold tracking-[-0.03em]">Saved to your vault</h2><p className="mt-1.5 max-w-[240px] text-[11px] leading-relaxed text-muted-foreground">You can find this page anytime in your Link Vault library.</p><a href={appLink(state.item.id)} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">Open in app<ExternalLink className="size-3" /></a></div>
+  if (state.phase === "saved") return <div className="flex flex-1 flex-col items-center justify-center px-5 text-center"><span className="mb-4 flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><Check className="size-5" /></span><h2 className="text-[16px] font-semibold tracking-[-0.03em]">Saved to your vault</h2><p className="mt-1.5 max-w-[240px] text-[11px] leading-relaxed text-muted-foreground">You can find this page anytime in your Link Vault library.</p>{notice && <p role="alert" className="mt-2 max-w-[260px] text-[10px] text-amber-700 dark:text-amber-300">{notice}</p>}<a href={appLink(state.item.id)} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">Open in app<ExternalLink className="size-3" /></a></div>
 
   const { page, metadata, existing } = state
   return <div className="flex min-h-0 flex-1 flex-col">
@@ -129,7 +134,7 @@ function SaveTab({ onSignedOut, onSaved }: { onSignedOut: () => void; onSaved: (
         <div className="mt-3.5 grid grid-cols-[92px_1fr] items-center gap-3"><label htmlFor="link-type" className="text-[11px] font-medium text-muted-foreground">Save as</label><div className="relative"><select id="link-type" value={type} onChange={(event) => setType(event.target.value as ItemType)} className="h-9 w-full appearance-none rounded-lg border border-input bg-background px-2.5 pr-8 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring">{ITEM_TYPES.map((item) => <option key={item} value={item}>{ITEM_TYPE_LABELS[item]}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /></div></div>
         <div className="mt-3 grid grid-cols-[92px_1fr] items-start gap-3"><label htmlFor="tag-input" className="pt-2 text-[11px] font-medium text-muted-foreground">Tags</label><div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1.5 focus-within:ring-2 focus-within:ring-ring">{tags.map((item) => <Badge key={item} variant="secondary" className="h-5 gap-1 rounded-md px-1.5 text-[9px] font-medium">{item}<button type="button" aria-label={`Remove ${item} tag`} onClick={() => setTags((value) => value.filter((tagName) => tagName !== item))}><X className="size-2.5" /></button></Badge>)}<input id="tag-input" value={tag} onChange={(event) => setTag(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === ",") { event.preventDefault(); addTag() } }} onBlur={addTag} placeholder={tags.length ? "Add tag..." : "Add a tag..."} className="min-w-0 flex-1 bg-transparent px-0.5 text-[10px] outline-none placeholder:text-muted-foreground" /></div></div>
         <div className="mt-3 grid grid-cols-[92px_1fr] items-start gap-3"><label htmlFor="note" className="pt-2 text-[11px] font-medium text-muted-foreground">Note <span className="font-normal">(optional)</span></label><Textarea id="note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={20000} placeholder="Add a thought to remember..." rows={2} className="min-h-[54px] resize-none rounded-lg px-2.5 py-2 text-[10px] leading-relaxed placeholder:text-muted-foreground/80" /></div>
-        <div className="mt-3.5 border-t border-border/70 pt-3"><div className="flex w-full items-center justify-between opacity-60" aria-disabled="true"><span className="flex items-center gap-2 text-[11px] font-medium"><Bell className="size-3.5 text-muted-foreground" />Remind me to review</span><span className="text-[10px] text-muted-foreground">Coming soon</span></div></div>
+        <div className="mt-3.5 border-t border-border/70 pt-3"><button type="button" role="switch" aria-checked={remind} onClick={() => setRemind(!remind)} className="flex w-full items-center justify-between"><span className="flex items-center gap-2 text-[11px] font-medium"><Bell className="size-3.5 text-muted-foreground" />Remind me to review</span><span className={`relative h-[18px] w-8 rounded-full transition-colors ${remind ? "bg-indigo-600" : "bg-muted-foreground/30"}`}><span className={`absolute top-[3px] size-3 rounded-full bg-white transition-transform ${remind ? "translate-x-[17px]" : "translate-x-[3px]"}`} /></span></button>{remind && <><div className="mt-2.5 grid grid-cols-2 gap-2"><label className="sr-only" htmlFor="reminder-date">Reminder date</label><Input id="reminder-date" type="date" value={reminderDate} onChange={(event) => setReminderDate(event.target.value)} className="h-8 rounded-lg px-2 text-[10px]" /><label className="sr-only" htmlFor="reminder-time">Reminder time</label><Input id="reminder-time" type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} className="h-8 rounded-lg px-2 text-[10px]" /></div><p className="mt-1.5 text-[9px] text-muted-foreground">In the timezone set in your Link Vault settings. Sent by email.</p></>}</div>
         {error && <p role="alert" className="mt-3 text-[11px] text-rose-600">{error}</p>}
       </>}
     </div>
