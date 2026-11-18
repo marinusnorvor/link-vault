@@ -92,9 +92,11 @@ A saved link or note.
 - `item_id` uuid unique references items on delete cascade
 - `owner_id` uuid
 - `remind_at` timestamptz not null (stored in UTC, entered in the user's timezone)
-- `sent_at` timestamptz nullable
+- `sent_at` timestamptz nullable (set only by the reminder job; reset by a trigger when `remind_at` changes)
 - Index on (`remind_at`) where `sent_at` is null
-- RLS: owner only.
+- RLS: owner only, and `item_id` must be the user's own item. Users may set `remind_at` but not `sent_at`.
+- `claim_due_reminders(limit, owner)` and `release_reminder(id, claimed_at)`: service role only (see Reminders below).
+- `profiles.email_reminders boolean default true`: the Settings toggle (users may update it).
 
 ### applications (Milestone 4)
 - `item_id` uuid unique references items on delete cascade
@@ -171,9 +173,14 @@ The server fetches arbitrary URLs supplied by users, so it must:
 A pure function that turns citation fields into an APA-style string by type (article, book, paper, web page). Unit tested. If key fields are missing, produce a reasonable web-page style citation and flag it as incomplete.
 
 ### Reminders
-- Stored as `remind_at` in UTC. The form uses the user's profile timezone.
-- A scheduled job runs about every 5 to 15 minutes, finds due reminders (`remind_at <= now()` and `sent_at is null`), claims each by setting `sent_at` first (so a retry never sends twice), then sends the email through Resend.
-- Scheduler options, to be chosen in Milestone 6 after checking current free-tier limits: Supabase `pg_cron` calling a protected route, or a Supabase Edge Function, or Vercel Cron. The route must require `CRON_SECRET`.
+- Stored as `remind_at` in UTC. The forms (web app and extension) take a date and time in the user's profile timezone (`lib/zoned-time.ts`, `lib/items/reminders.ts`).
+- Supabase Cron (`pg_cron`) runs every 5 minutes and POSTs to `/api/cron/reminders` through `pg_net`. The URL and `CRON_SECRET` come from Supabase Vault secrets `linkvault_reminders_url` and `linkvault_cron_secret`; without them the job sends nothing.
+- The route checks `Authorization: Bearer <CRON_SECRET>` (constant time), then `claim_due_reminders()` claims up to 50 due reminders (`remind_at <= now()`, not more than a day overdue, `sent_at is null`) by setting `sent_at` first, skipping rows another run has locked. Each is emailed through Resend with an idempotency key. On 429, 5xx or network errors the claim is released for the next run; other refusals are final. Users who turned reminder emails off are skipped.
+- `npm run reminders:run` triggers one run against the local app.
+
+### Password reset
+- `/forgot-password` creates a recovery token with the admin API and emails `/reset-password?token_hash=...` through Resend. Same answer whether or not the account exists; 2-minute cooldown per account (in `app_metadata`).
+- `/reset-password` verifies the token only when the new password is submitted, then signs the user in.
 
 ### Sharing and user lookup
 - The sender types an email or username. The server looks up the exact match only and returns just the user id and display name. No browsing of other users, no partial matches, rate-limited.
@@ -193,7 +200,7 @@ A pure function that turns citation fields into an APA-style string by type (art
 ## Project structure target
 
 ```
-app/                         routes (/, /login, /invite/[code], /api/metadata, /api/extension/…)
+app/                         routes (/, /login, /forgot-password, /reset-password, /invite/[code], /api/metadata, /api/extension/…, /api/cron/reminders)
 components/                  UI (v0 components, split by feature as needed)
 lib/
   database.types.ts          generated from the database (npm run db:types)

@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 6**
+**Current milestone: 7**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -149,14 +149,22 @@ Done when: owner installs the unpacked extension and uses it on real pages.
 
 Goal: optional review reminders by email.
 
-- [ ] Check current free-tier limits for schedulers and choose Supabase `pg_cron`, an Edge Function, or Vercel Cron; record the choice in DECISIONS.md
-- [ ] Migration 4: `reminders` with RLS
-- [ ] Reminder UI on add and edit (date and time in the user's timezone), the Review later view, bell indicator on cards
-- [ ] Enable the reminder field in the extension
-- [ ] Resend setup (sandbox sender is fine at first); email template; `/api/cron/reminders` protected by `CRON_SECRET`; claim-then-send logic so retries never double-send
-- [ ] Settings: toggle for email reminders
-- [ ] "Forgot password" on the login page: Supabase reset flow, emails sent through Resend (moved here from Milestone 1)
-- [ ] Tests for timezone conversion and for the claim logic
+- [x] Check current free-tier limits for schedulers and choose Supabase `pg_cron`, an Edge Function, or Vercel Cron; record the choice in DECISIONS.md
+  - Note: Vercel Hobby cron runs at most once a day (±59 min), too coarse. Chosen: Supabase Cron (`pg_cron` 1.6.4 and `pg_net` are available on the owner's project) calling `/api/cron/reminders` every 5 minutes (decision 49).
+- [x] Migration 4: `reminders` with RLS
+  - Note: `20261118160000_reminders.sql`: also adds `profiles.email_reminders` (decision 30), `claim_due_reminders()` / `release_reminder()` (service role only), and the cron job, which reads its URL and secret from Supabase Vault. 12 RLS tests, including simultaneous claims.
+- [x] Reminder UI on add and edit (date and time in the user's timezone), the Review later view, bell indicator on cards
+  - Note: Also on the link page (set, change, remove; shows when it was sent). Has reminder filter, Reminder date sort and the sidebar count are back.
+- [x] Enable the reminder field in the extension
+  - Note: Sent with the save; the server converts it with the user's profile timezone. The link is saved even if the reminder is refused.
+- [x] Resend setup (sandbox sender is fine at first); email template; `/api/cron/reminders` protected by `CRON_SECRET`; claim-then-send logic so retries never double-send
+  - Note: Resend is called with `fetch` (no SDK) and an idempotency key per reminder. A claim is released only when Resend clearly did not accept the email. `npm run reminders:run` triggers one run locally. Resend account setup and the Vault secrets are owner steps (README).
+- [x] Settings: toggle for email reminders
+  - Note: Settings, Notifications: "Email me my review reminders".
+- [x] "Forgot password" on the login page: Supabase reset flow, emails sent through Resend (moved here from Milestone 1)
+  - Note: Recovery token from the admin API, emailed through Resend; same answer for unknown emails; 2-minute cooldown per account; token used only on submit.
+- [x] Tests for timezone conversion and for the claim logic
+  - Note: `lib/zoned-time.test.ts`, `lib/items/reminders.test.ts`, `lib/reminders/process.test.ts`, and the database claim tests in `supabase/tests/reminders.rls.test.ts`.
 
 Done when: a reminder set for 5 minutes ahead arrives by email once.
 
