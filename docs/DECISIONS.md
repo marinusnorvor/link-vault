@@ -21,3 +21,7 @@ Settled decisions. Do not reopen without asking the owner. Add new decisions at 
 | 15 | Build milestone by milestone, stopping after each for the owner to test. | Catches mistakes early, especially in security-sensitive parts. |
 | 16 | `/` shows the web app. The extension popup preview moves to `/extension-preview`. | The v0 export wired the popup to `/` by mistake. |
 | 17 | Database follows the model in ARCHITECTURE.md; UI types are adapted to it, not the other way round. | The database model is the source of truth. |
+| 18 | npm is the package manager (pnpm files removed). 2026-11-18. | Matches the docs; mixing package managers causes confusion. |
+| 19 | ESLint with eslint-config-next (core-web-vitals + typescript) at default rules; lint passes when it has 0 errors. Known warnings: `<img>` (images come from arbitrary sites) and one `useMemo` deps warning in `LinkVaultApp` (rewritten in Milestone 2). 2026-11-18. | `next lint` no longer exists in Next 16; defaults keep config simple. |
+| 20 | `agentRules: false` in `next.config.mjs`, and `AGENTS.md`, `CLAUDE.md` and `.claude/` are git-ignored. 2026-11-18. | Owner keeps assistant-related files out of the repository. |
+| 21 | `npm audit --force` is not used; advisories are noted instead. 2026-11-18. | Forced fixes can make breaking upgrades. |

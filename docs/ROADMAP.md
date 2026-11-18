@@ -21,7 +21,8 @@ Goal: a clean, committed starting point where `/` shows the real app.
 - [x] Route `/` to the main app (`LinkVaultApp`); move the popup to `/extension-preview`
 - [x] Add Vitest and a `npm test` script with one trivial passing test
   - Note: `npm test` runs `vitest run` (single run, exits). First test: `lib/utils.test.ts`.
-- [ ] Fill in the Commands section in `CLAUDE.md` with confirmed commands
+- [x] Fill in the Commands section in `CLAUDE.md` with confirmed commands
+  - Note: CLAUDE.md is git-ignored, so this change is local only.
 
 Done when: app runs at `/` with mock data, popup at `/extension-preview`, type-check and lint pass, everything committed.
 
