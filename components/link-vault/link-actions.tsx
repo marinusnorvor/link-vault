@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react"
-import { ArrowLeft, ArrowUpRight, Bell, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, ExternalLink, FileText, Heart, Link2, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react"
+import { ArrowLeft, Bell, CalendarDays, CheckCircle2, ChevronRight, Copy, ExternalLink, FileText, Heart, Link2, Pencil, Plus, Share2, Star, Trash2, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,7 +18,6 @@ import { publishedOnForInput, splitAuthors, splitTags, type ItemInput } from "@/
 import type { PageMetadata } from "@/lib/metadata/extract"
 import { parseHttpUrl } from "@/lib/url/normalize"
 import { utcToZoned } from "@/lib/zoned-time"
-import type { SharedRequest } from "@/lib/mock-data"
 import { APPLICATION_STATUS_LABELS, ITEM_TYPES, ITEM_TYPE_LABELS, hasCitation, type Application, type Item, type ItemType } from "@/lib/types"
 
 // The whole item as form input, so every save sends a complete, validated item.
@@ -218,45 +217,6 @@ export function ItemFormDialog({ open, onOpenChange, item, timeZone, onSaved, on
     {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-rose-600">{error}{duplicate && <button type="button" onClick={() => { onOpenChange(false); onOpenExisting(duplicate.id) }} className="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-300">Open “{duplicate.title}”</button>}</div>}
     <DialogFooter className="mt-1"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" disabled={pending} className="rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">{pending ? "Saving…" : editing ? "Save changes" : "Save link"}</Button></DialogFooter>
   </form></DialogContent></Dialog>
-}
-
-// Placeholder contacts until sharing is built in Milestone 7.
-const people = [
-  { name: "Maya Patel", email: "maya.patel@example.edu", initials: "MP", color: "bg-amber-100 text-amber-800" },
-  { name: "Theo Martin", email: "theo.martin@example.edu", initials: "TM", color: "bg-sky-100 text-sky-800" },
-  { name: "Priya Shah", email: "priya.shah@example.edu", initials: "PS", color: "bg-rose-100 text-rose-800" },
-  { name: "Sam Rivera", email: "sam.rivera@example.edu", initials: "SR", color: "bg-emerald-100 text-emerald-800" },
-]
-
-export function ShareLinkDialog({ open, onOpenChange, item, onShare, onToast }: { open: boolean; onOpenChange: (open: boolean) => void; item?: Item; onShare: (request: SharedRequest) => void; onToast: (message: string) => void }) {
-  const [query, setQuery] = useState("")
-  const [selected, setSelected] = useState<(typeof people)[number]>()
-  const [message, setMessage] = useState("")
-  const [shared, setShared] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const matchingPeople = useMemo(() => people.filter((person) => `${person.name} ${person.email}`.toLowerCase().includes(query.toLowerCase())), [query])
-  const close = (value: boolean) => { if (!value) { setQuery(""); setSelected(undefined); setMessage(""); setShared(false); setCopied(false) } onOpenChange(value) }
-  const copyLink = async () => {
-    if (!item) return
-    try { await navigator.clipboard.writeText(item.url) } catch { /* Clipboard may be unavailable in an embedded preview. */ }
-    setCopied(true)
-    onToast("Link copied to clipboard")
-  }
-  const send = () => {
-    if (!item || !selected) return
-    onShare({ id: `share-${Date.now()}`, title: item.title, site: siteLabel(item), description: item.description ?? "", image: item.imageUrl ?? "", sender: "You", initials: "Y", color: "bg-violet-100 text-violet-800", message: message.trim() || `Thought you might like this ${ITEM_TYPE_LABELS[item.type].toLowerCase()}!`, sentAt: "Just now", status: "Pending", direction: "outbound" })
-    setShared(true)
-    onToast(`Shared with ${selected.name}`)
-  }
-  return <Dialog open={open} onOpenChange={close}><DialogContent className="sm:max-w-[480px]"><DialogHeader><div className="mb-1 flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><Share2 className="size-5" /></div><DialogTitle>{shared ? "Your link is on its way" : "Share a good find"}</DialogTitle><DialogDescription>{shared ? "It will show up in your sent links." : "Send this link to someone who might find it useful."}</DialogDescription></DialogHeader>
-    {item && <div className="flex items-center gap-3 rounded-xl border border-border/75 bg-muted/30 p-3"><span className="size-12 shrink-0 overflow-hidden rounded-lg"><ItemImage src={item.imageUrl} title={item.title} url={item.url} letterClassName="text-lg" /></span><div className="min-w-0"><p className="truncate text-sm font-semibold">{item.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{siteLabel(item)}</p></div></div>}
-    {shared ? <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"><CheckCircle2 className="mb-2 size-5" />Shared with {selected?.name}. You can find it in the Sent by you tab.</div> : <>
-      <label className="flex flex-col gap-2 text-xs font-medium">Find someone<input value={query} onChange={(event) => { setQuery(event.target.value); setSelected(undefined) }} placeholder="Search by name or email" className="h-9 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus:border-indigo-400" /></label>
-      {query && <div className="-mt-2 flex flex-col gap-1">{matchingPeople.map((person) => <button key={person.email} type="button" onClick={() => setSelected(person)} className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-left transition ${selected?.email === person.email ? "bg-indigo-50 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:ring-indigo-900" : "hover:bg-muted"}`}><span className={`flex size-8 items-center justify-center rounded-full text-[10px] font-semibold ${person.color}`}>{person.initials}</span><span className="min-w-0 flex-1"><span className="block text-xs font-medium">{person.name}</span><span className="block truncate text-[11px] text-muted-foreground">{person.email}</span></span>{selected?.email === person.email && <Check className="size-4 text-indigo-600" />}</button>)}{matchingPeople.length === 0 && <button type="button" onClick={() => setSelected({ name: query, email: query, initials: query.slice(0, 2).toUpperCase(), color: "bg-indigo-100 text-indigo-800" })} className="rounded-lg px-3 py-2 text-left text-xs text-indigo-700 hover:bg-indigo-50">Invite “{query}” by email</button>}</div>}
-      <label className="flex flex-col gap-2 text-xs font-medium">Add a note <span className="text-[10px] font-normal text-muted-foreground">Optional</span><Textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={2} placeholder="Thought you might like this..." className="resize-none" /></label>
-    </>}
-    <DialogFooter className="mt-1 sm:justify-between">{!shared && <Button type="button" variant="outline" onClick={copyLink} className="rounded-lg"><Copy data-icon="inline-start" />{copied ? "Copied" : "Copy link instead"}</Button>}<div className="flex gap-2">{shared ? <Button type="button" onClick={() => close(false)} className="rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Done</Button> : <><Button type="button" variant="outline" onClick={() => close(false)}>Cancel</Button><Button type="button" disabled={!selected} onClick={send} className="rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Send link<ArrowUpRight data-icon="inline-end" /></Button></>}</div></DialogFooter>
-  </DialogContent></Dialog>
 }
 
 function citationFor(item: Item) {

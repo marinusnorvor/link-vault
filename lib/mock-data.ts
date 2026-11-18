@@ -24,23 +24,7 @@ export type SavedLink = {
   opportunityId?: string
 }
 
-export type SharedRequest = {
-  id: string
-  title: string
-  site: string
-  description: string
-  image: string
-  sender: string
-  initials: string
-  color: string
-  message: string
-  sentAt: string
-  status: "Pending" | "Accepted" | "Declined"
-  direction: "inbound" | "outbound"
-}
-
 export type ProfileAnswer = { id: string; label: string; category: string; text: string }
-export type Invite = { id: string; url: string; status: "Unused" | "Used" | "Expired"; created: string }
 
 const photo = (id: string, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=82`
 
@@ -115,12 +99,6 @@ export const initialLinks: SavedLink[] = [
   { id: "link-14", url: "https://www.hertzfoundation.org/the-fellowship/", title: "Hertz Fellowship", site: "hertzfoundation.org", description: "A graduate fellowship for scientists and engineers pursuing research with broad impact.", image: "", type: "Opportunity", tags: ["fellowship", "research"], note: "", favorite: false, savedAt: "2026-11-18" },
 ]
 
-export const initialSharedRequests: SharedRequest[] = [
-  { id: "share-1", title: "Funding opportunities for first-gen researchers", site: "insidehighered.com", description: "A curated roundup of funding programs and mentorship for first-generation graduate students.", image: photo("photo-1523240795612-9a054b0db644", 800), sender: "Maya Patel", initials: "MP", color: "bg-amber-100 text-amber-800", message: "Thought this might be a good fit for your fellowship list!", sentAt: "2 hours ago", status: "Pending", direction: "inbound" },
-  { id: "share-2", title: "Open-source tools for systematic reviews", site: "osf.io", description: "A practical guide to transparent and reproducible workflows for evidence synthesis.", image: photo("photo-1454165804606-c3d57bc86b40", 800), sender: "Theo Martin", initials: "TM", color: "bg-sky-100 text-sky-800", message: "Useful for the methods workshop next month.", sentAt: "Yesterday", status: "Pending", direction: "inbound" },
-  { id: "share-3", title: "A guide to accessible data visualization", site: "data-to-viz.com", description: "A decision tree for choosing clear, inclusive chart forms for different kinds of data.", image: photo("photo-1551288049-bebda4e38f71", 800), sender: "You", initials: "JL", color: "bg-violet-100 text-violet-800", message: "For the lab's visualization resources.", sentAt: "Oct 30", status: "Accepted", direction: "outbound" },
-]
-
 export const initialAnswers: ProfileAnswer[] = [
   { id: "ans-1", label: "Short professional bio", category: "Bio", text: "Jordan Lee is a doctoral researcher studying how people build trust with AI-assisted tools. Their work combines human-computer interaction, qualitative methods, and a commitment to making research more accessible." },
   { id: "ans-2", label: "Why this research matters", category: "Essay answers", text: "I want to help build technologies that make people feel more capable, not less. My research asks how transparent, well-designed AI systems can support human judgment while keeping people in control." },
@@ -128,8 +106,3 @@ export const initialAnswers: ProfileAnswer[] = [
   { id: "ans-4", label: "Leadership experience", category: "Essay answers", text: "As co-lead of our graduate peer writing group, I created a supportive weekly space where researchers share early drafts, set goals, and give thoughtful feedback." },
 ]
 
-export const initialInvites: Invite[] = [
-  { id: "invite-1", url: "linkvault.app/invite/jordan-w6p2", status: "Unused", created: "Nov 16, 2026" },
-  { id: "invite-2", url: "linkvault.app/invite/jordan-k3m9", status: "Used", created: "Nov 02, 2026" },
-  { id: "invite-3", url: "linkvault.app/invite/jordan-a1r4", status: "Expired", created: "Oct 12, 2026" },
-]

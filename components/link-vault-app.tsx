@@ -6,16 +6,19 @@ import { Bell, CalendarDays, ChevronDown, Command, FileText, Library, Link2, Moo
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { initialAnswers, initialInvites, initialSharedRequests, type Invite, type ProfileAnswer, type SharedRequest } from "@/lib/mock-data"
+import { initialAnswers, type ProfileAnswer } from "@/lib/mock-data"
+import { acceptShare, declineShare } from "@/app/shares/actions"
 import { addChecklistEntry, removeChecklistEntry, setChecklistEntryDone, startApplication, updateApplication, type ApplicationResult } from "@/app/applications/actions"
 import { deleteItem, setFavorite, setNotApplying, setReminder, updateItem } from "@/app/items/actions"
 import { csvRows } from "@/lib/csv"
 import type { ItemInput } from "@/lib/items/schema"
-import { ITEM_TYPE_LABELS, isActiveStatus, type Application, type Item } from "@/lib/types"
+import { ITEM_TYPE_LABELS, isActiveStatus, type Application, type InviteSummary, type Item, type Share } from "@/lib/types"
+import { normalizeUrl } from "@/lib/url/normalize"
 import { LibraryView } from "@/components/link-vault/library-view"
 import { ApplicationDetail, ApplicationsView, OpportunitiesView, StartDialog, type ApplicationEdit, type StartInput } from "@/components/link-vault/opportunities-view"
-import { ItemFormDialog, LinkDetailView, ShareLinkDialog, type ReminderDraft } from "@/components/link-vault/link-actions"
-import { ProfileAnswersView, SettingsView, SharedInboxView } from "@/components/link-vault/secondary-views"
+import { ItemFormDialog, LinkDetailView, type ReminderDraft } from "@/components/link-vault/link-actions"
+import { ShareLinkDialog, SharedInboxView } from "@/components/link-vault/sharing"
+import { ProfileAnswersView, SettingsView } from "@/components/link-vault/secondary-views"
 import { initials, shownName, workspaceLabel, type CurrentProfile } from "@/lib/profile-display"
 
 type View = "library" | "review" | "favorites" | "opportunities" | "applications" | "shared" | "profile" | "settings"
@@ -78,7 +81,7 @@ function Header({ profile, activeView, search, onSearch, onAdd, dark, onTheme, o
   </header>
 }
 
-export function LinkVaultApp({ profile, initialItems, initialApplications, initialItemId }: { profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[]; initialItemId?: string }) {
+export function LinkVaultApp({ profile, initialItems, initialApplications, initialShares, initialInvites, initialItemId }: { profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[]; initialShares: Share[]; initialInvites: InviteSummary[]; initialItemId?: string }) {
   const [activeView, setActiveView] = useState<View>("library")
   const [focusDisplayName, setFocusDisplayName] = useState(false)
   const clearDisplayNameFocus = useCallback(() => setFocusDisplayName(false), [])
@@ -86,9 +89,9 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
   const [applications, setApplications] = useState<Application[]>(initialApplications)
   // The item whose "Start application" dialog is open from the link detail page.
   const [startForItem, setStartForItem] = useState<Item>()
-  const [requests, setRequests] = useState<SharedRequest[]>(initialSharedRequests)
+  const [shares, setShares] = useState<Share[]>(initialShares)
   const [answers, setAnswers] = useState<ProfileAnswer[]>(initialAnswers)
-  const [invites, setInvites] = useState<Invite[]>(initialInvites)
+  const [invites, setInvites] = useState<InviteSummary[]>(initialInvites)
   const [search, setSearch] = useState("")
   const [dark, setDark] = useState(false)
   // The add/edit dialog: `key` remounts it so each opening starts from fresh values.
@@ -100,7 +103,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
   const selectedLink = links.find((link) => link.id === selectedLinkId)
   const selectedApplication = applications.find((application) => application.id === selectedApplicationId)
   const selectedShareItem = links.find((link) => link.id === shareItemId)
-  const pendingShareCount = requests.filter((request) => request.direction === "inbound" && request.status === "Pending").length
+  const pendingShareCount = shares.filter((share) => share.direction === "inbound" && share.status === "pending").length
   const reviewCount = links.filter((item) => item.reminder && !item.reminder.sentAt).length
   const activeApplicationCount = applications.filter((application) => isActiveStatus(application.status)).length
   // Opportunities: items of type opportunity with no application that were not dismissed.
@@ -178,20 +181,30 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
     if (result.ok) replaceItem(result.item)
     else { replaceItem(item); setToastMessage(result.error) }
   }
-  // Mock sharing until Milestone 7: accepting only updates the inbox.
-  const acceptShare = (request: SharedRequest) => {
-    setRequests((current) => current.map((item) => item.id === request.id ? { ...item, status: "Accepted" } : item))
+  const setShareStatus = (id: string, status: Share["status"]) => setShares((current) => current.map((share) => (share.id === id ? { ...share, status, respondedAt: new Date().toISOString() } : share)))
+  const acceptSharedLink = async (share: Share) => {
+    const result = await acceptShare(share.id)
+    if (!result.ok) { setToastMessage(result.error); return }
+    setShareStatus(share.id, "accepted")
+    const added = result.item
+    if (added) setLinks((current) => (current.some((item) => item.id === added.id) ? current : [added, ...current]))
+    setToastMessage(result.alreadyInLibrary ? "Already in your library" : "Added to your library")
   }
-  const createInvite = () => {
-    const invite: Invite = { id: `invite-${Date.now()}`, url: `linkvault.app/invite/jordan-${Math.random().toString(36).slice(2, 6)}`, status: "Unused", created: new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) }
-    setInvites((current) => [invite, ...current])
-    return invite
+  const declineSharedLink = async (share: Share) => {
+    const result = await declineShare(share.id)
+    if (!result.ok) { setToastMessage(result.error); return }
+    setShareStatus(share.id, "declined")
+  }
+  // Opens the user's own copy of a shared link (matched by URL).
+  const openByUrl = (url: string) => {
+    const target = normalizeUrl(url)
+    const match = links.find((item) => normalizeUrl(item.url) === target)
+    if (match) { setSelectedApplicationId(undefined); setSelectedLinkId(match.id) }
   }
   const saveAnswer = (answer: Omit<ProfileAnswer, "id">, id?: string) => {
     setAnswers((current) => id ? current.map((item) => item.id === id ? { ...item, ...answer } : item) : [{ ...answer, id: `answer-${Date.now()}` }, ...current])
     setToastMessage(id ? "Profile answer updated" : "Profile answer saved")
   }
-  const shareLink = (request: SharedRequest) => setRequests((current) => [request, ...current])
   const notifyCopy = async (value: string) => {
     try { await navigator.clipboard.writeText(value) } catch { /* Clipboard may be unavailable in an embedded preview. */ }
     setToastMessage("Copied to clipboard")
@@ -203,9 +216,9 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
     if (activeView === "applications" && selectedApplication) return <ApplicationDetail key={selectedApplication.id} application={selectedApplication} item={links.find((item) => item.id === selectedApplication.itemId)} timeZone={profile.timezone} onBack={() => setSelectedApplicationId(undefined)} onSave={(input) => saveApplication(selectedApplication.id, input)} onAddEntry={async (label) => applyResult(await addChecklistEntry(selectedApplication.id, label))} onToggleEntry={(entryId, done) => void setChecklistEntryDone(entryId, done).then(applyResult)} onRemoveEntry={(entryId) => void removeChecklistEntry(entryId).then(applyResult)} onOpenLink={(item) => setSelectedLinkId(item.id)} />
     if (activeView === "opportunities") return <OpportunitiesView items={openOpportunities} onOpen={(item) => setSelectedLinkId(item.id)} onStart={startApplicationFor} onNotApplying={(itemId) => void markNotApplying(itemId, true)} />
     if (activeView === "applications") return <ApplicationsView applications={applications} items={links} timeZone={profile.timezone} onOpen={(application) => setSelectedApplicationId(application.id)} />
-    if (activeView === "shared") return <SharedInboxView requests={requests} onAccept={acceptShare} onDecline={(id) => setRequests((current) => current.map((item) => item.id === id ? { ...item, status: "Declined" } : item))} onCopy={(url) => void notifyCopy(url)} />
-    if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} invites={invites} onSaveAnswer={saveAnswer} onCreateInvite={createInvite} onCopy={(value) => void notifyCopy(value)} onEditProfile={() => { setFocusDisplayName(true); setActiveView("settings") }} />
-    return <SettingsView profile={profile} focusDisplayName={focusDisplayName} onDisplayNameFocused={clearDisplayNameFocus} dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
+    if (activeView === "shared") return <SharedInboxView shares={shares} onAccept={acceptSharedLink} onDecline={declineSharedLink} onOpenUrl={openByUrl} />
+    if (activeView === "profile") return <ProfileAnswersView profile={profile} answers={answers} onSaveAnswer={saveAnswer} onEditProfile={() => { setFocusDisplayName(true); setActiveView("settings") }} />
+    return <SettingsView profile={profile} invites={invites} onInvitesChange={setInvites} onCopy={(value) => void notifyCopy(value)} focusDisplayName={focusDisplayName} onDisplayNameFocused={clearDisplayNameFocus} dark={dark} onThemeChange={setDark} onExport={() => { exportCsv(links); setToastMessage("Your library export is ready") }} />
   }
 
   return <div className="flex min-h-screen bg-background text-foreground">
@@ -216,7 +229,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
     <MobileNavigation activeView={activeView} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedApplicationId(undefined) }} />
     <ItemFormDialog key={form.key} open={form.open} item={form.item} timeZone={profile.timezone} onOpenChange={(open) => setForm((current) => ({ ...current, open }))} onSaved={itemSaved} onOpenExisting={openExisting} />
     <StartDialog open={Boolean(startForItem)} onOpenChange={(open) => { if (!open) setStartForItem(undefined) }} title={startForItem?.title ?? ""} onStart={(input) => startForItem ? startApplicationFor(startForItem.id, input) : Promise.resolve(null)} />
-    <ShareLinkDialog open={Boolean(shareItemId)} onOpenChange={(open) => { if (!open) setShareItemId(undefined) }} item={selectedShareItem} onShare={shareLink} onToast={setToastMessage} />
+    <ShareLinkDialog open={Boolean(shareItemId)} onOpenChange={(open) => { if (!open) setShareItemId(undefined) }} item={selectedShareItem} onSent={(share) => setShares((current) => [share, ...current])} onToast={setToastMessage} />
     <div className={`pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 transition-all duration-200 md:bottom-6 ${toastMessage ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`} aria-live="polite" aria-atomic="true"><div className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground px-4 py-3 text-xs font-medium text-background shadow-xl shadow-slate-950/15"><span className="flex size-5 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-400"><CheckIcon /></span>{toastMessage}</div></div>
   </div>
 }

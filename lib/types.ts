@@ -137,3 +137,28 @@ export function applicationFromRow(row: ApplicationRow): Application {
     updatedAt: row.updated_at,
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Invites and shares (Milestone 7)
+// ---------------------------------------------------------------------------------------------
+export type InviteSummary = {
+  id: string
+  state: "unused" | "used" | "revoked" | "expired"
+  createdAt: string
+  expiresAt: string
+  usedAt: string | null
+}
+
+export type ShareStatus = Database["public"]["Enums"]["share_status"]
+
+export type Share = {
+  id: string
+  direction: "inbound" | "outbound"
+  status: ShareStatus
+  message: string | null
+  createdAt: string
+  respondedAt: string | null
+  // The other person: the sender for inbound shares, the recipient for outbound ones.
+  person: { name: string; email: string | null }
+  link: { url: string; title: string; description: string | null; imageUrl: string | null; siteName: string | null; type: ItemType; note: string | null }
+}
