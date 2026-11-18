@@ -72,12 +72,15 @@ A saved link or note.
 - `authors` text[] nullable, `published_on` date nullable, `publisher` text nullable, `doi` text nullable
 - `updated_at` timestamptz
 - Unique: (`owner_id`, `url_normalized`)
-- RLS: owner only (select, insert, update, delete).
+- `url` and `image_url` must start with `http://` or `https://`; text columns have length limits.
+- RLS: owner only (select, insert, update, delete). Users cannot insert `source = 'shared'` or set `shared_from` (only server code does, when a share is accepted), and cannot update `owner_id`, `source` or `shared_from` (column privileges). `updated_at` is set by a trigger.
+- URL normalization rules are in `lib/url/normalize.ts` (shared with the extension).
 
 ### tags and item_tags (Milestone 2)
 - `tags`: `owner_id`, `name`; unique (`owner_id`, lower(`name`))
 - `item_tags`: `item_id` references items on delete cascade, `tag_id` references tags on delete cascade; primary key (`item_id`, `tag_id`)
-- RLS: owner only. `item_tags` policies check ownership through the parent item.
+- RLS: owner only. `item_tags` policies check ownership through the parent item, and inserts also require the tag to belong to the user.
+- `set_item_tags(item_id, names[])`: replaces an item's tags in one transaction (trims, ignores blanks and case duplicates, at most 20). It runs as the calling user (`security invoker`), so RLS still applies.
 
 ### reminders (Milestone 6)
 - `item_id` uuid unique references items on delete cascade
@@ -186,6 +189,10 @@ A pure function that turns citation fields into an APA-style string by type (art
 app/                         routes (/, /login, /invite/[code], /extension-preview, /api/…)
 components/                  UI (v0 components, split by feature as needed)
 lib/
+  database.types.ts          generated from the database (npm run db:types)
+  items/                     item validation (zod) and server-side queries
+  url/                       URL normalization for duplicate detection
+  csv.ts                     CSV cells with formula-injection protection
   supabase/                  browser client, server client, proxy (middleware) session helper, admin client (server only)
   metadata/                  fetcher, parsers, SSRF guard
   citation/                  APA formatter

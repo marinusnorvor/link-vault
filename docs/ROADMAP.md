@@ -2,7 +2,7 @@
 
 Work milestone by milestone. Stop at the end of each milestone, tell the owner how to test it, and wait for the go-ahead. Tick items as they are done and add short notes where reality differed from the plan.
 
-**Current milestone: 2**
+**Current milestone: 3**
 
 ## Milestone 0: Housekeeping and routing
 
@@ -60,14 +60,21 @@ Goal: replace the WhatsApp habit. Add, view, edit and delete links for real.
 
 - [x] Migration 2: `items`, `tags`, `item_tags` with enums, constraints and RLS. Show the SQL first
   - Note: `20261118130000_items_tags.sql`, applied 2026-11-18. Beyond the doc: users cannot insert `source = 'shared'` or set `shared_from` (server code does that in Milestone 7), cannot change `owner_id`/`source`/`shared_from` on update, links must be http(s), and a `set_item_tags` function (runs as the user, so RLS applies) replaces an item's tags in one transaction. DB types are generated into `lib/database.types.ts` (`npm run db:types`).
-- [ ] Types matching the database in `lib/types.ts`; adapt UI components to them
-- [ ] Library list from the database (grid and list views), with loading, empty and error states
-- [ ] Add link (manual): URL, title, description, image URL, type, organization, note, tags, favorite. Duplicate check on normalized URL, with a friendly "already saved" response
-- [ ] Item detail page; edit; delete with confirmation
-- [ ] Favorites toggle, and the Favorites view
-- [ ] Search and filters (type, tag, favorites), and sorting. Server-side or client-side is fine at this size; keep it simple
-- [ ] Image fallback placeholder everywhere an image is shown (library cards, detail page, popup preview)
-- [ ] Remove mock data for links; keep mock data for later milestones' screens only until they are built
+- [x] Types matching the database in `lib/types.ts`; adapt UI components to them
+  - Note: `lib/types.ts` maps the generated `lib/database.types.ts` rows to camelCase `Item`. Input validation lives in `lib/items/schema.ts`, shared by forms and server actions.
+- [x] Library list from the database (grid and list views), with loading, empty and error states
+  - Note: `app/page.tsx` loads items on the server (`lib/items/queries.ts`); `app/loading.tsx` and `app/error.tsx` are the loading and error states.
+- [x] Add link (manual): URL, title, description, image URL, type, organization, note, tags, favorite. Duplicate check on normalized URL, with a friendly "already saved" response
+  - Note: One dialog for add and edit (`ItemFormDialog`). Duplicates are caught by the database's unique constraint; the message links to the existing item. Normalization rules: `lib/url/normalize.ts`.
+- [x] Item detail page; edit; delete with confirmation
+  - Note: Note, tags and citation fields save when the field loses focus; "Edit details" opens the full form. Every save sends the whole item through `updateItem`.
+- [x] Favorites toggle, and the Favorites view
+- [x] Search and filters (type, tag, favorites), and sorting. Server-side or client-side is fine at this size; keep it simple
+  - Note: Client-side. The "Has reminder" filter and "Reminder date" sort come back in Milestone 6 with reminders.
+- [x] Image fallback placeholder everywhere an image is shown (library cards, detail page, popup preview)
+  - Note: `components/link-vault/item-image.tsx`: colored tile with the first letter, also used when an image fails to load. Site icons load from the site's own `/favicon.ico` instead of Google's favicon service. The popup preview gets it in Milestone 5, when the popup is rebuilt.
+- [x] Remove mock data for links; keep mock data for later milestones' screens only until they are built
+  - Note: Mock links remain only for the `/extension-preview` popup (Milestone 5). Opportunities, applications, sharing, invites and profile answers stay mock until their milestones.
 - [x] RLS tests for `items`, `tags`, `item_tags`
   - Note: `supabase/tests/items.rls.test.ts`, 19 tests, passing.
 
