@@ -12,7 +12,7 @@ Goal: a clean, committed starting point where `/` shows the real app.
   - Note: committed as two commits (v0 export, then docs/). CLAUDE.md and `.claude/` are git-ignored by owner's choice.
 - [x] Install packages (`npm install`), confirm `npm run dev` works
   - Note: removed pnpm files and `packageManager`. Kept the `cn` package: shadcn's class-name helper, imported by all `components/ui` files. `npm audit` reports 10 ReDoS advisories in build-tool glob libraries (minimatch, picomatch); not fixed with `--force` to avoid breaking upgrades.
-- [ ] `.gitignore`: keep ignoring `.env*` but allow `.env.example` (`!.env.example`)
+- [x] `.gitignore`: keep ignoring `.env*` but allow `.env.example` (`!.env.example`)
 - [ ] Create `.env.example` with the variable names from ARCHITECTURE.md (no values). Confirm `.env.local` exists and is ignored
 - [ ] Turn off `ignoreBuildErrors` in `next.config.mjs`; run type-check and lint; fix or list the errors found (tell the owner the count and nature before fixing a large number)
 - [ ] Fix the root layout title and description (still says "Link Vault Extension")
