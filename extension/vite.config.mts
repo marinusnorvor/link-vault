@@ -8,6 +8,10 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { defineConfig, loadEnv, type Plugin } from "vite"
 
+// Bump this for every release (see "Releasing a new version" in extension/README.md).
+// Chrome and Edge accept one to four dot-separated numbers.
+const EXTENSION_VERSION = "1.0.0"
+
 const extensionRoot = resolve(import.meta.dirname)
 const repoRoot = resolve(extensionRoot, "..")
 
@@ -33,7 +37,7 @@ function manifest(appOrigin: string): Plugin {
       const json = {
         manifest_version: 3,
         name: "Link Vault",
-        version: "1.0.0",
+        version: EXTENSION_VERSION,
         description: "Save the page you are on to your Link Vault, and find your saved links.",
         action: { default_popup: "popup.html", default_title: "Save to Link Vault", default_icon: { "16": icons[16], "32": icons[32], "48": icons[48] } },
         icons,
