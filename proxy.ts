@@ -8,7 +8,7 @@ import { updateSession } from "@/lib/supabase/proxy"
 // row-level security protects the data either way.
 export async function proxy(request: NextRequest) {
   const { response, userId } = await updateSession(request)
-  const target = redirectFor(request.nextUrl.pathname, userId !== null)
+  const target = redirectFor(request.nextUrl.pathname, userId !== null, request.nextUrl.search)
   if (!target) return response
 
   const redirect = NextResponse.redirect(new URL(target, request.url))

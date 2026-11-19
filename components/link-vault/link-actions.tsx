@@ -16,6 +16,7 @@ import { createItem, setReminder, updateItem, type ItemResult } from "@/app/item
 import { formatApa } from "@/lib/citation/apa"
 import { publishedOnForInput, splitAuthors, splitTags, type ItemInput } from "@/lib/items/schema"
 import type { PageMetadata } from "@/lib/metadata/extract"
+import type { ItemPrefill } from "@/lib/items/prefill"
 import { parseHttpUrl } from "@/lib/url/normalize"
 import { utcToZoned } from "@/lib/zoned-time"
 import { APPLICATION_STATUS_LABELS, ITEM_TYPES, ITEM_TYPE_LABELS, hasCitation, type Application, type Item, type ItemType } from "@/lib/types"
@@ -118,6 +119,8 @@ type ItemFormDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   item?: Item
+  // A new link's address and title from the bookmarklet; details are then looked up as if typed.
+  prefill?: ItemPrefill
   timeZone: string
   onSaved: (item: Item, created: boolean) => void
   onOpenExisting: (id: string) => void
@@ -125,8 +128,8 @@ type ItemFormDialogProps = {
 
 // Add a new link, or edit an existing one (when `item` is given). The parent remounts it
 // (with a key) each time it opens, so the form always starts from the current values.
-export function ItemFormDialog({ open, onOpenChange, item, timeZone, onSaved, onOpenExisting }: ItemFormDialogProps) {
-  const [form, setForm] = useState<FormState>(() => formFromItem(item))
+export function ItemFormDialog({ open, onOpenChange, item, prefill, timeZone, onSaved, onOpenExisting }: ItemFormDialogProps) {
+  const [form, setForm] = useState<FormState>(() => (!item && prefill ? { ...formFromItem(), url: prefill.url, title: prefill.title } : formFromItem(item)))
   const initialReminder = useMemo(() => reminderDraft(item, timeZone), [item, timeZone])
   const [reminder, setReminderDraft] = useState<ReminderDraft>(initialReminder)
   const [error, setError] = useState("")
@@ -175,6 +178,13 @@ export function ItemFormDialog({ open, onOpenChange, item, timeZone, onSaved, on
       }
     }, 500)
   }
+  // A pre-filled address (bookmarklet) is looked up once, as if the user had typed it.
+  const prefillLooked = useRef(false)
+  useEffect(() => {
+    if (!prefill || item || prefillLooked.current) return
+    prefillLooked.current = true
+    scheduleLookup(prefill.url)
+  })
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()

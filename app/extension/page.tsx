@@ -2,7 +2,8 @@ import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { ArrowDownToLine, ArrowLeft, CircleHelp, Puzzle, RefreshCw, Sparkles, Wrench } from "lucide-react"
+import { ArrowDownToLine, ArrowLeft, BookmarkPlus, CircleHelp, Puzzle, RefreshCw, Sparkles, Wrench } from "lucide-react"
+import { BookmarkletButton } from "@/components/bookmarklet-button"
 import { BrandMark } from "@/components/brand-mark"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -121,6 +122,19 @@ export default async function ExtensionPage({ searchParams }: { searchParams: Pr
             <Step number={2} title="Replace the files in your existing folder">Delete everything inside the folder you chose when installing, then copy the new files in. Keep the same folder: that way you stay signed in and keep your pinned button.</Step>
             <Step number={3} title="Reload">On the extensions page, click the reload arrow on the Link Vault card. The card now shows the new version.</Step>
           </ol>
+        </CardContent>
+      </Card>
+
+      <Card className={cardClass}>
+        <CardHeader><SectionIcon><BookmarkPlus className="size-4" /></SectionIcon><CardTitle className="text-base">No install: a bookmark instead</CardTitle><CardDescription>Can&apos;t install extensions on this computer? A “Save to Link Vault” bookmark does the basics, and also works in other desktop browsers.</CardDescription></CardHeader>
+        <CardContent>
+          <ol className="mb-5 flex flex-col gap-4">
+            <Step number={1} title="Show the bookmarks bar">Press <Code>Ctrl+Shift+B</Code> (<Code>Cmd+Shift+B</Code> on a Mac).</Step>
+            <Step number={2} title="Drag the button below onto the bookmarks bar">Or copy the code and create a bookmark by hand with the code as its address.</Step>
+            <Step number={3} title="Click it on any page you want to keep">Link Vault opens in a new tab with the Add link dialog filled in. Check the details and click Save. If you are signed out, you sign in first and the dialog opens right after.</Step>
+          </ol>
+          <BookmarkletButton />
+          <p className="mt-5 border-t border-border/70 pt-4 text-xs leading-relaxed text-muted-foreground">Honest note: a few sites with strict security settings block bookmarks like this one, so clicking it there does nothing. The extension works on those sites too and is the more reliable choice when you can install it.</p>
         </CardContent>
       </Card>
 

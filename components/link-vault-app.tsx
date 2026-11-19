@@ -18,6 +18,7 @@ import { normalizeUrl } from "@/lib/url/normalize"
 import { LibraryView } from "@/components/link-vault/library-view"
 import { ApplicationDetail, ApplicationsView, OpportunitiesView, StartDialog, type ApplicationEdit, type StartInput } from "@/components/link-vault/opportunities-view"
 import { ItemFormDialog, LinkDetailView, type ReminderDraft } from "@/components/link-vault/link-actions"
+import type { ItemPrefill } from "@/lib/items/prefill"
 import { ShareLinkDialog, SharedInboxView } from "@/components/link-vault/sharing"
 import { ProfileAnswersView, SettingsView } from "@/components/link-vault/secondary-views"
 import { initials, shownName, workspaceLabel, type CurrentProfile } from "@/lib/profile-display"
@@ -82,7 +83,7 @@ function Header({ profile, activeView, search, onSearch, onAdd, dark, onTheme, o
   </>
 }
 
-export function LinkVaultApp({ profile, initialItems, initialApplications, initialShares, initialInvites, initialAnswers, initialItemId }: { profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[]; initialShares: Share[]; initialInvites: InviteSummary[]; initialAnswers: ProfileEntry[]; initialItemId?: string }) {
+export function LinkVaultApp({ profile, initialItems, initialApplications, initialShares, initialInvites, initialAnswers, initialItemId, initialPrefill }: { initialPrefill?: ItemPrefill; profile: CurrentProfile; initialItems: Item[]; initialApplications: Application[]; initialShares: Share[]; initialInvites: InviteSummary[]; initialAnswers: ProfileEntry[]; initialItemId?: string }) {
   const [activeView, setActiveView] = useState<View>("library")
   const [focusDisplayName, setFocusDisplayName] = useState(false)
   const clearDisplayNameFocus = useCallback(() => setFocusDisplayName(false), [])
@@ -96,7 +97,10 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
   const [search, setSearch] = useState("")
   const [dark, setDark] = useState(false)
   // The add/edit dialog: `key` remounts it so each opening starts from fresh values.
-  const [form, setForm] = useState<{ open: boolean; item?: Item; key: number }>({ open: false, key: 0 })
+  // A bookmarklet visit (`/?add=...`) opens it right away with the page's address and title.
+  const [form, setForm] = useState<{ open: boolean; item?: Item; key: number; prefill?: ItemPrefill }>({ open: Boolean(initialPrefill), key: 0, prefill: initialPrefill })
+  // Drop `?add=...` from the address bar, so reloading the page does not open the dialog again.
+  useEffect(() => { if (initialPrefill) window.history.replaceState(null, "", "/") }, [initialPrefill])
   const [shareItemId, setShareItemId] = useState<string>()
   const [selectedLinkId, setSelectedLinkId] = useState<string | undefined>(initialItemId)
   const [selectedApplicationId, setSelectedApplicationId] = useState<string>()
@@ -241,7 +245,7 @@ export function LinkVaultApp({ profile, initialItems, initialApplications, initi
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-20 outline-none md:pb-0">{renderPage()}</main>
     </div>
     <MobileNavigation activeView={activeView} onNavigate={(view) => { setActiveView(view); setSelectedLinkId(undefined); setSelectedApplicationId(undefined) }} />
-    <ItemFormDialog key={form.key} open={form.open} item={form.item} timeZone={profile.timezone} onOpenChange={(open) => setForm((current) => ({ ...current, open }))} onSaved={itemSaved} onOpenExisting={openExisting} />
+    <ItemFormDialog key={form.key} open={form.open} item={form.item} prefill={form.prefill} timeZone={profile.timezone} onOpenChange={(open) => setForm((current) => ({ ...current, open }))} onSaved={itemSaved} onOpenExisting={openExisting} />
     <StartDialog open={Boolean(startForItem)} onOpenChange={(open) => { if (!open) setStartForItem(undefined) }} title={startForItem?.title ?? ""} onStart={(input) => startForItem ? startApplicationFor(startForItem.id, input) : Promise.resolve(null)} />
     <ShareLinkDialog open={Boolean(shareItemId)} onOpenChange={(open) => { if (!open) setShareItemId(undefined) }} item={selectedShareItem} onSent={(share) => setShares((current) => [share, ...current])} onToast={setToastMessage} />
     <div className={`pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 transition-all duration-200 md:bottom-6 ${toastMessage ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`} aria-live="polite" aria-atomic="true"><div className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground px-4 py-3 text-xs font-medium text-background shadow-xl shadow-slate-950/15"><span className="flex size-5 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-400"><CheckIcon /></span>{toastMessage}</div></div>

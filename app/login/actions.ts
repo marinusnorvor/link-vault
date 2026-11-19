@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation"
 import { z } from "zod"
+import { safeNextPath } from "@/lib/auth/route-access"
 import { createClient } from "@/lib/supabase/server"
 
 const signInSchema = z.object({
@@ -24,7 +25,8 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
     return { error: "We couldn't sign you in right now. Please try again.", email }
   }
 
-  redirect("/")
+  // Back to the page that sent the visitor to sign in (checked again here: form data is untrusted).
+  redirect(safeNextPath(formData.get("next")) ?? "/")
 }
 
 export async function signOut() {
