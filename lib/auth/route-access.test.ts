@@ -33,6 +33,15 @@ describe("redirectFor", () => {
 
   it("lets signed-in users open private pages", () => {
     expect(redirectFor("/", true)).toBeNull()
+    expect(redirectFor("/extension", true)).toBeNull()
+    expect(redirectFor("/downloads/link-vault-extension.zip", true)).toBeNull()
+  })
+
+  it("keeps the extension page and its download signed-in only", () => {
+    expect(isPublicPath("/extension")).toBe(false)
+    expect(redirectFor("/extension", false)).toBe("/login")
+    expect(redirectFor("/downloads/link-vault-extension.zip", false)).toBe("/login")
+    expect(redirectFor("/downloads/link-vault-extension.json", false)).toBe("/login")
   })
 
   it("never redirects API routes (they answer 401 themselves)", () => {
