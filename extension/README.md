@@ -10,7 +10,7 @@ A small popup that saves the page you are on to your Link Vault and lets you sea
 
 The bundle contains only the Supabase project URL and the publishable key. Both are public by design, and row-level security protects the data. The secret key is never included: the build only reads variables that start with `NEXT_PUBLIC_`.
 
-## Build
+## Build (for development)
 
 The extension uses the web app's packages, so run `npm install` in the repository root first.
 
@@ -58,3 +58,22 @@ After `npm run ext:build`, open the extensions page and click the reload icon on
 4. The sign-out button is in the popup's header.
 
 Pages that are not web pages (for example `chrome://` pages or the extension stores) cannot be saved.
+
+## Icons and version
+
+- Icons: `extension/icons/icon-16.png`, `icon-32.png`, `icon-48.png` and `icon-128.png`, copied into the build and listed in the manifest (extension icons and the toolbar button). The popup header shows `public/icon.svg`.
+- Version: `EXTENSION_VERSION` in `extension/vite.config.mts`.
+
+## Distribution and releases
+
+Friends do not build anything. They download a zip from the app's signed-in `/extension` page and load it with **Load unpacked**; that page has the install, update and troubleshooting steps. The zip and a small `link-vault-extension.json` (version, size, SHA-256) live in `public/downloads/` and are committed.
+
+To release a new version:
+
+1. Change the extension (source in `extension/`; test it with `npm run ext:build` or `ext:watch` and **Load unpacked** on `extension/dist`).
+2. Bump `EXTENSION_VERSION` in `extension/vite.config.mts` (for example `1.0.0` to `1.0.1`). Chrome and Edge compare this number, and friends see it on the `/extension` page.
+3. Run `npm run ext:package`. It builds for `https://link-vault-khaki.vercel.app` (your `.env.local` is not changed), checks that the manifest points there, and writes `public/downloads/link-vault-extension.zip` and `public/downloads/link-vault-extension.json`.
+4. Commit both files together with the change (`npm run lint`, `npx tsc --noEmit` and `npm test` first, as always).
+5. Push. Vercel deploys, and `/extension` offers the new version. The Download button adds `?v=<version>` to the address, so no cache serves the old zip.
+
+The zip is built from `extension/dist` with `manifest.json` at its root, by a small zip writer in `scripts/zip.mjs` (no extra dependency). Every file gets the same fixed date, so packaging unchanged code gives a byte-identical zip.

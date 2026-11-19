@@ -149,13 +149,14 @@ A saved link or note.
 2. A signed-in user creates an invite in Settings. The server generates a random token, stores its hash with an expiry (7 days), and returns the link `/invite/<token>` once.
 3. The invitee opens `/invite/<token>`. The server hashes the token, checks it is `unused` and not expired, and shows the signup form.
 4. On submit, server code atomically claims the invite (`update … where status = 'unused' and expires_at > now() returning`), creates the user with the admin API (email confirmed), creates the profile row, and signs them in. If any step fails after claiming, release or revoke the claim safely.
-5. Login uses email and password through Supabase Auth. A route guard redirects signed-out visitors to `/login` (API routes under `/api/*` are not redirected; they answer 401 themselves). In Next.js 16 middleware is called proxy: `proxy.ts` at the root, with the session helper in `lib/supabase/proxy.ts`. Public paths are `/login` and `/invite/*` only; `/extension-preview` also requires sign-in. Server code checks the user with `getClaims()`, which verifies the token.
+5. Login uses email and password through Supabase Auth. A route guard redirects signed-out visitors to `/login` (API routes under `/api/*` are not redirected; they answer 401 themselves). In Next.js 16 middleware is called proxy: `proxy.ts` at the root, with the session helper in `lib/supabase/proxy.ts`. Public paths are `/login`, `/forgot-password`, `/reset-password` and `/invite/*` only; everything else, including `/extension` and the files in `public/downloads/`, requires sign-in. The redirect keeps the requested address as `/login?next=<path and query>`; after sign-in the visitor returns there. `next` is accepted only as a path on this site that is not a sign-in page or API route, checked after normalization (`safeNextPath` in `lib/auth/route-access.ts`), in the proxy, the login page and the sign-in action. Server code checks the user with `getClaims()`, which verifies the token.
 
 ### Saving a link and metadata
 1. User pastes a URL (web) or clicks save (extension).
 2. Web: the client calls `POST /api/metadata` with the URL. The server fetches the page and returns title, description, image, site name, and citation fields when found. The user reviews and edits, then saves.
 3. Extension: it reads the current page's own meta tags in the browser (so pages behind a login still work) and sends them with the URL. It does not need the server to fetch the page.
-4. Duplicate check on (`owner_id`, `url_normalized`). If it exists, offer to open or edit it instead of creating a second copy.
+4. Bookmarklet: `/?add=<url>&title=<title>` opens the Add link dialog pre-filled, then looks up the details as if the URL had been typed. The server accepts only an absolute http(s) URL of at most 2048 characters and a plain-text title of at most 500 (`lib/items/prefill.ts`); nothing is saved until the user clicks Save, which validates again. The query is removed from the address bar after opening.
+5. Duplicate check on (`owner_id`, `url_normalized`). If it exists, offer to open or edit it instead of creating a second copy.
 
 ### Metadata fetcher (security: SSRF protection is mandatory)
 The server fetches arbitrary URLs supplied by users, so it must:
@@ -194,6 +195,7 @@ A pure function that turns citation fields into an APA-style string by type (art
 - Save and list go through the app: `GET/POST /api/extension/items` and `GET /api/extension/lookup?url=`. They take `Authorization: Bearer <access token>`, verify it with `getClaims`, validate with the same zod schema as the web app, and query as the user, so RLS applies exactly as in the web app.
 - The popup reads the page's meta tags with `chrome.scripting` and runs them through the same extractor as the server (`lib/metadata/extract.ts`).
 - Source in `extension/`, built with `npm run ext:build` into `extension/dist` (git-ignored). Load instructions: `extension/README.md`.
+- Distribution without a web store: `npm run ext:package` builds for the production address and writes `public/downloads/link-vault-extension.zip` plus `link-vault-extension.json` (version, size, SHA-256), both committed. The signed-in `/extension` page reads the JSON at build time and links to the zip with `?v=<version>`. The proxy runs for these files (it only skips images), so they are signed-in only.
 
 ### CSV export
 - `GET /api/export` streams all of the signed-in user's items (with tags, citation fields, application status, deadline and reminder, dates in the user's timezone), read as the user. Every cell is quoted; cells beginning with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'` (`lib/csv.ts`). The file starts with a UTF-8 byte order mark so Excel reads it correctly.
@@ -201,7 +203,7 @@ A pure function that turns citation fields into an APA-style string by type (art
 ## Project structure target
 
 ```
-app/                         routes (/, /login, /forgot-password, /reset-password, /invite/[code], /api/metadata, /api/extension/…, /api/cron/reminders, /api/export)
+app/                         routes (/, /login, /forgot-password, /reset-password, /invite/[code], /extension, /api/metadata, /api/extension/…, /api/cron/reminders, /api/export)
 components/                  UI (v0 components, split by feature as needed)
 lib/
   database.types.ts          generated from the database (npm run db:types)

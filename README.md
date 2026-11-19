@@ -48,6 +48,7 @@ Put these in `.env.local` (never committed). `.env.example` lists the names.
 | `npm run test:rls:cleanup` | Deletes leftover `rls-test-...@example.com` users if a test run was interrupted |
 | `npm run build` | Production build |
 | `npm run ext:build` / `ext:watch` | Builds the browser extension into `extension/dist` |
+| `npm run ext:package` | Builds the extension for production and writes the download zip to `public/downloads/` (see Releasing the extension) |
 | `npm run db:types` | Regenerates `lib/database.types.ts` from the linked database |
 | `npm run check:supabase` | Checks that the URL and publishable key work and that open signup is off |
 | `npm run reminders:run` | Runs the reminder job once against the local app |
@@ -103,7 +104,19 @@ select status_code, content, created from net._http_response order by created de
 
 ## 5. Browser extension (Chrome and Edge)
 
-See [`extension/README.md`](extension/README.md). In short: `npm run ext:build`, then in `chrome://extensions` or `edge://extensions` turn on Developer mode, click **Load unpacked** and choose `extension/dist`. The extension uses the address in `NEXT_PUBLIC_SITE_URL` at build time, so rebuild it with your production address after deploying.
+**For friends (no web store):** after signing in they open **Settings → Browser extension → Get the extension** (`/extension`). New users land there right after signing up with an invite. The page has the Download button, install steps for Chrome and Edge, how to update, and troubleshooting. The download is only available to signed-in users.
+
+**No install:** the same page offers a "Save to Link Vault" bookmarklet. Clicked on any page, it opens the app in a new tab with the Add link dialog filled in (`/?add=<url>&title=<title>`; only http(s) addresses are accepted, and if you are signed out you come back to it after signing in). A few sites with strict security settings block bookmarklets; the extension works there.
+
+**For development:** see [`extension/README.md`](extension/README.md). In short: `npm run ext:build`, then in `chrome://extensions` or `edge://extensions` turn on Developer mode, click **Load unpacked** and choose `extension/dist`. `ext:build` uses the address in `NEXT_PUBLIC_SITE_URL`.
+
+### Releasing the extension
+
+1. Change the extension (source in `extension/`; test it with `npm run ext:build` or `ext:watch` and **Load unpacked** on `extension/dist`).
+2. Bump `EXTENSION_VERSION` in `extension/vite.config.mts` (for example `1.0.0` to `1.0.1`). Chrome and Edge compare this number, and friends see it on the `/extension` page.
+3. Run `npm run ext:package`. It builds for `https://link-vault-khaki.vercel.app` (your `.env.local` is not changed), checks that the manifest points there, and writes `public/downloads/link-vault-extension.zip` and `public/downloads/link-vault-extension.json`.
+4. Commit both files together with the change (`npm run lint`, `npx tsc --noEmit` and `npm test` first, as always).
+5. Push. Vercel deploys, and `/extension` offers the new version. The Download button adds `?v=<version>` to the address, so no cache serves the old zip.
 
 ---
 
@@ -133,7 +146,7 @@ See [`extension/README.md`](extension/README.md). In short: `npm run ext:build`,
    ```
    To change one later: `select vault.update_secret((select id from vault.secrets where name = 'linkvault_cron_secret'), '<new value>');`
    Within 5 minutes, `net._http_response` (see Reminders) should show a `200` from the app.
-7. **Rebuild the extension for production** with the production `NEXT_PUBLIC_SITE_URL` (see `extension/README.md`) and reload it in your browser.
+7. **The extension download** is already in the repository (`public/downloads/`, built by `npm run ext:package` for `https://link-vault-khaki.vercel.app`). If your production address is different, change `PRODUCTION_SITE_URL` in `scripts/package-extension.mjs` and run it again. Install it from `/extension` like your friends do.
 8. Optional: `@vercel/analytics` is included from the original template and only reports page views if you enable Web Analytics for the project in Vercel. Leave it off for no tracking.
 
 ---

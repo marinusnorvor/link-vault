@@ -207,6 +207,20 @@ Done when: the owner invites a friend, the friend signs up, and a link is shared
 
 Done when: no mock data remains, the app is deployed, and the owner is using it daily.
 
+## Extra: easy extension install and branding (owner request, 2026-11-19)
+
+- [x] Replace the template icons with the Link Vault logo (site icon, Apple touch icon, sidebar and sign-in pages, extension icons and popup header)
+  - Note: Decision 60.
+- [x] `npm run ext:package`: production build zipped to `public/downloads/link-vault-extension.zip`, with the version from the manifest
+  - Note: Also writes `link-vault-extension.json` (version, size, SHA-256) for the page. Zip writer without a new dependency; reproducible output (decision 61).
+- [x] Signed-in `/extension` page: Download (with `?v=<version>`), version, install steps for Chrome and Edge, how to update, troubleshooting
+- [x] Links from the screen after invite signup (`/extension?welcome=1`), Settings and the empty Library
+  - Note: There was no separate screen after invite signup; new users now land on `/extension?welcome=1` (decision 62).
+- [x] "Save to Link Vault" bookmarklet with pre-fill that survives the login redirect; http(s) only
+  - Note: Adds `/login?next=` handling for every private page (decisions 63 and 64). Verified against a production build with a temporary test user.
+- [x] README and docs: release process (change, bump version, `ext:package`, commit the zip, push)
+- [ ] Owner: install from `/extension` in Chrome or Edge after deploying, and try the bookmarklet
+
 ## Later ideas (not committed)
 
 Shared collections, Firefox and Safari support, browser notifications for reminders, calendar export of deadlines, AI summaries.

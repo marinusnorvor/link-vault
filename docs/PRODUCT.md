@@ -11,6 +11,7 @@ A place to keep links found while browsing so they are not lost in WhatsApp chat
    - **Quick save**: save the current page to the vault in one click, with optional type, tags, note and reminder.
    - **Quick view**: browse and search saved links with previews, and click one to open it.
    - It shows an "Already saved" state when the current page is already in the vault.
+   - It is installed from a signed-in page in the app (`/extension`: download, install, update and troubleshooting steps), not from a web store. A "Save to Link Vault" bookmarklet on the same page is the no-install fallback.
 
 Anything saved from the extension appears in the web app, and the reverse.
 
