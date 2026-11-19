@@ -5,22 +5,14 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'Link Vault',
   description: 'Save links you find while browsing, with previews, review reminders, an applications tracker, and sharing with friends.',
+  // Link Vault logo (public/): favicon.ico for older browsers, icon.svg for modern ones,
+  // apple-icon.png (180x180) for the iOS home screen.
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/favicon.ico', sizes: '16x16 32x32' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
     ],
-    apple: '/apple-icon.png',
+    apple: { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
   },
 }
 
