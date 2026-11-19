@@ -17,23 +17,26 @@ function requireEnv(env: Record<string, string>, name: string): string {
   return value
 }
 
-// Writes manifest.json and the icons. Permissions are the minimum the popup needs:
+// Writes manifest.json and copies the icons from extension/icons. Permissions are the minimum the popup needs:
 // activeTab + scripting to read the current page's meta tags when the user opens the popup,
 // storage to keep the session, and host access only to the app's own origin.
 function manifest(appOrigin: string): Plugin {
   return {
     name: "linkvault-manifest",
     generateBundle() {
-      const icons = { "32": "icons/icon-32.png", "180": "icons/icon-180.png" }
-      this.emitFile({ type: "asset", fileName: icons["32"], source: readFileSync(resolve(repoRoot, "public/icon-light-32x32.png")) })
-      this.emitFile({ type: "asset", fileName: icons["180"], source: readFileSync(resolve(repoRoot, "public/apple-icon.png")) })
+      // Logo PNGs in the sizes Chrome and Edge use (toolbar, extensions page, store-style views).
+      const icons: Record<string, string> = {}
+      for (const size of [16, 32, 48, 128]) {
+        icons[size] = `icons/icon-${size}.png`
+        this.emitFile({ type: "asset", fileName: icons[size], source: readFileSync(resolve(extensionRoot, icons[size])) })
+      }
       const json = {
         manifest_version: 3,
         name: "Link Vault",
         version: "1.0.0",
         description: "Save the page you are on to your Link Vault, and find your saved links.",
-        action: { default_popup: "popup.html", default_title: "Save to Link Vault", default_icon: { "16": icons["32"], "32": icons["32"] } },
-        icons: { "16": icons["32"], "32": icons["32"], "48": icons["180"], "128": icons["180"] },
+        action: { default_popup: "popup.html", default_title: "Save to Link Vault", default_icon: { "16": icons[16], "32": icons[32], "48": icons[48] } },
+        icons,
         permissions: ["activeTab", "scripting", "storage"],
         host_permissions: [`${appOrigin}/*`],
       }

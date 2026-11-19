@@ -2,7 +2,7 @@
 // Based on the original v0 popup design, with real data.
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import type { Session } from "@supabase/supabase-js"
-import { Bell, BookOpen, Check, ChevronDown, ExternalLink, Globe2, Library, Link2, LockKeyhole, LogOut, Moon, Plus, Search, Sun, Tag, X } from "lucide-react"
+import { Bell, BookOpen, Check, ChevronDown, ExternalLink, Globe2, Library, LockKeyhole, LogOut, Moon, Plus, Search, Sun, Tag, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,9 +15,11 @@ import { displayHost, parseHttpUrl } from "@/lib/url/normalize"
 import { appLink, listItems, lookup, saveItem, SignedOutError } from "./api"
 import { supabase } from "./auth"
 import { readCurrentPage, type CurrentPage } from "./page"
+import logoUrl from "../../public/icon.svg"
 
 function Brand() {
-  return <div className="flex items-center gap-2.5"><span className="flex size-8 items-center justify-center rounded-[10px] bg-indigo-600 text-white shadow-sm shadow-indigo-600/20"><Link2 className="size-[17px]" /></span><span className="text-[14px] font-semibold tracking-[-0.04em]">link vault</span></div>
+  return <div className="flex items-center gap-2.5">{/* eslint-disable-next-line @next/next/no-img-element -- the popup is not a Next.js page */}
+    <img src={logoUrl} alt="" width={32} height={32} className="size-8 shadow-sm shadow-indigo-600/20 rounded-[10px]" /><span className="text-[14px] font-semibold tracking-[-0.04em]">link vault</span></div>
 }
 
 function SignIn() {
