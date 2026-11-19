@@ -15,5 +15,6 @@ export async function redeemInvite(_previous: RedeemState, formData: FormData): 
 
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email: result.email, password: fields.password })
-  redirect(error ? "/login" : "/")
+  // New users land on the extension page first, with a welcome header and a way to skip it.
+  redirect(error ? "/login" : "/extension?welcome=1")
 }

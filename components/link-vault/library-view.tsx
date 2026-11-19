@@ -1,7 +1,8 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Bell, BookOpen, Check, Grid2X2, Heart, List, Search, Star } from "lucide-react"
+import Link from "next/link"
+import { Bell, BookOpen, Check, Grid2X2, Heart, List, Puzzle, Search, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -135,6 +136,7 @@ export function LibraryView({ items, search, onOpen, onToggleFavorite, onAddLink
         <h2 className="text-base font-semibold">{reviewOnly && hasReminder ? "Nothing to review yet" : items.length === 0 ? "Your library is empty" : "No saved links found"}</h2>
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">{reviewOnly && hasReminder ? "Links with a review reminder show up here. Set one on any link's page." : items.length === 0 ? "Save a link to start building your library." : "Try adjusting your search or filters."}</p>
         {!(reviewOnly && hasReminder) && <Button type="button" onClick={onAddLink} className="mt-5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><Check data-icon="inline-start" />{items.length === 0 ? "Add your first link" : "Add a link"}</Button>}
+        {items.length === 0 && !reviewOnly && <div className="mt-8 flex w-full max-w-md items-center gap-3 rounded-xl border border-border/75 bg-background p-4 text-left shadow-sm shadow-slate-900/[0.02]"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"><Puzzle className="size-4" /></span><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Install the extension</p><p className="mt-0.5 text-xs text-muted-foreground">Save pages straight from Chrome or Edge with one click.</p></div><Link href="/extension" className="shrink-0 text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline dark:text-indigo-300">Get it</Link></div>}
       </div>}
     </div>
   )
